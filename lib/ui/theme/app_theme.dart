@@ -12,13 +12,39 @@ class AppTheme {
   static const surfaceRaised = Color(0xFF212329);
   static const surfaceCard = Color(0xFF2A2D35);
 
+  /// Cars the collector added themselves. A distinct hue so a shelf of
+  /// customs is visibly not part of the shipped catalog.
+  static const customAccent = Color(0xFFBA68C8);
+
+  /// "You own this". Named rather than reached for as `Colors.green.shade600`
+  /// at each call site, so the one place that decides it is also the place a
+  /// contrast test can check.
+  static const ownedGreen = Color(0xFF2E7D32);
+
+  /// The same state where it is a glyph or a label rather than a fill, and so
+  /// needs to read against a dark card instead of carrying white text.
+  static const ownedGreenBright = Color(0xFF66BB6A);
+
+  /// Mainline's accent, lighter than [racingRed].
+  ///
+  /// Accents are drawn as 11px text and hairline borders straight onto
+  /// `surfaceCard`, where the brand red manages only 2.77:1. This clears 3:1.
+  /// The full-strength red stays for fills, which carry white text at 4.98:1.
+  static const mainlineAccent = Color(0xFFEF5350);
+
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
       seedColor: racingRed,
       brightness: Brightness.dark,
     ).copyWith(
       primary: racingRed,
+      // fromSeed pairs its own light-toned primary with a dark red onPrimary.
+      // Overriding primary alone left that dark red in place, so every filled
+      // button drew dark red text: 1.05:1 against surfaceCard, invisible, and
+      // 2.63:1 even on racingRed itself. White clears 4.5:1 on both.
+      onPrimary: Colors.white,
       secondary: pistonGold,
+      onSecondary: Colors.black,
       surface: surface,
     );
 
@@ -100,8 +126,10 @@ class AppTheme {
         return const Color(0xFF26A69A);
       case 'Glow Racers':
         return const Color(0xFF9CCC65);
+      case 'Personalizados':
+        return customAccent;
       default:
-        return racingRed;
+        return mainlineAccent;
     }
   }
 
