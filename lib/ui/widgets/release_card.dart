@@ -4,6 +4,7 @@ import '../../data/app_state.dart';
 import '../../models/catalog_entry.dart';
 import '../../models/release.dart';
 import '../theme/app_theme.dart';
+import 'release_photo.dart';
 
 /// Photo-forward grid card sized for a phone.
 ///
@@ -26,7 +27,11 @@ class ReleaseCard extends StatelessWidget {
         context.select<AppState, int>((s) => s.ownedIn(entry));
     final owned = ownedCount > 0 && ownedCount == entry.count;
     final partial = ownedCount > 0 && !owned;
-    final accent = AppTheme.forCollection(release.collectionType);
+    // A custom keeps its own accent whatever line the collector typed, so it
+    // stays distinguishable from the shipped catalog at a glance.
+    final accent = release.isCustom
+        ? AppTheme.customAccent
+        : AppTheme.forCollection(release.collectionType);
     final rarityColor = AppTheme.forRarity(release.rarity);
 
     return Card(
@@ -39,7 +44,9 @@ class ReleaseCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _Photo(release: release),
+                  // Decoding at grid size instead of full resolution is what
+                  // keeps memory flat while scrolling thousands of cells.
+                  ReleasePhoto(release: release, decodeWidth: 220),
                   if (rarityColor != Colors.transparent)
                     Positioned(
                       top: 8,
@@ -133,44 +140,6 @@ class ReleaseCard extends StatelessWidget {
   }
 }
 
-class _Photo extends StatelessWidget {
-  final Release release;
-  const _Photo({required this.release});
-
-  @override
-  Widget build(BuildContext context) {
-    if (!release.hasPhoto) return const _NoPhoto();
-    // cacheWidth decodes at grid size instead of full resolution, which is what
-    // keeps memory flat while scrolling thousands of cells on a phone.
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    return Image.asset(
-      release.assetPath,
-      fit: BoxFit.contain,
-      cacheWidth: (220 * dpr).round(),
-      filterQuality: FilterQuality.medium,
-      errorBuilder: (_, __, ___) => const _NoPhoto(),
-    );
-  }
-}
-
-class _NoPhoto extends StatelessWidget {
-  const _NoPhoto();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white.withValues(alpha: 0.03),
-      child: Center(
-        child: Icon(
-          Icons.no_photography_outlined,
-          color: Colors.white.withValues(alpha: 0.18),
-          size: 30,
-        ),
-      ),
-    );
-  }
-}
-
 class _CountBadge extends StatelessWidget {
   final int owned;
   final int total;
@@ -230,13 +199,13 @@ class _OwnButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: owned
-                  ? Colors.green.shade600
+                  ? AppTheme.ownedGreen
                   : partial
                       ? Colors.amber.shade800
                       : Colors.black54,
               border: Border.all(
                 color: owned
-                    ? Colors.green.shade300
+                    ? AppTheme.ownedGreenBright
                     : partial
                         ? Colors.amber.shade400
                         : Colors.white38,

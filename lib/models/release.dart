@@ -28,6 +28,11 @@ class Release {
   /// photograph exists for this release yet.
   final String? photo;
 
+  /// True for a car the collector typed in themselves. Customs live only on
+  /// the device, are never grouped with catalog records, and are the only
+  /// releases that can be edited or deleted outright.
+  final bool isCustom;
+
   /// Lowercased haystack precomputed once at load time. Searching 3,400
   /// records per keystroke against freshly lowercased strings was the main
   /// source of input lag, so the cost is paid once here instead.
@@ -47,6 +52,7 @@ class Release {
     required this.photo,
     required this.characterId,
     required this.variantId,
+    this.isCustom = false,
   }) : searchKey = [
           nameEn,
           nameEs,

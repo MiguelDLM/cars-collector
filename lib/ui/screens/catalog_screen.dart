@@ -139,6 +139,7 @@ class _FilterButton extends StatelessWidget {
 }
 
 void _openFilterSheet(BuildContext context) {
+  final state = context.read<AppState>();
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppTheme.surfaceRaised,
@@ -148,7 +149,7 @@ void _openFilterSheet(BuildContext context) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
     builder: (_) => ChangeNotifierProvider<AppState>.value(
-      value: context.read<AppState>(),
+      value: state,
       child: const _FilterSheet(),
     ),
   );

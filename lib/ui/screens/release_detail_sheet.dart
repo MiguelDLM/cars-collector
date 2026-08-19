@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/app_state.dart';
 import '../../models/catalog_entry.dart';
+import '../../models/collection_item.dart';
 import '../../models/release.dart';
 import '../theme/app_theme.dart';
+import '../widgets/release_photo.dart';
+import 'collection_item_form.dart';
+import 'custom_release_form.dart';
+import 'photo_source_sheet.dart';
 
 /// Detail as a draggable bottom sheet rather than a pushed route: it keeps the
 /// grid visible behind, and swiping it away is a one-thumb gesture where
 /// reaching a back button at the top of a tall phone is not.
 Future<void> showReleaseDetail(BuildContext context, CatalogEntry entry) {
+  // Read eagerly: the builder re-runs on every rebuild of the sheet, and the
+  // grid cell that opened it can be scrolled out of the viewport and
+  // deactivated by then, which makes a lookup through its context throw.
+  final state = context.read<AppState>();
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppTheme.surfaceRaised,
@@ -18,7 +27,7 @@ Future<void> showReleaseDetail(BuildContext context, CatalogEntry entry) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => ChangeNotifierProvider<AppState>.value(
-      value: context.read<AppState>(),
+      value: state,
       child: _ReleaseDetailSheet(entry: entry),
     ),
   );
@@ -34,7 +43,9 @@ class _ReleaseDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final es = state.isEs;
-    final accent = AppTheme.forCollection(release.collectionType);
+    final accent = release.isCustom
+        ? AppTheme.customAccent
+        : AppTheme.forCollection(release.collectionType);
     final owned = state.isOwned(release.id);
     final wished = state.isWishlisted(release.id);
 
@@ -46,51 +57,42 @@ class _ReleaseDetailSheet extends StatelessWidget {
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
-          if (release.hasPhoto)
-            Container(
-              height: 210,
-              margin: const EdgeInsets.only(bottom: 18),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Image.asset(
-                release.assetPath,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            )
-          else
-            Container(
-              height: 130,
-              margin: const EdgeInsets.only(bottom: 18),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.no_photography_outlined,
-                        color: Colors.white.withValues(alpha: 0.25), size: 30),
-                    const SizedBox(height: 8),
-                    Text(
-                      es
-                          ? 'Sin foto verificada del juguete'
-                          : 'No verified toy photo yet',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.45)),
-                    ),
-                  ],
+          _DetailPhoto(release: release),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  release.name(state.lang),
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w800, height: 1.2),
                 ),
               ),
-            ),
-          Text(
-            release.name(state.lang),
-            style: const TextStyle(
-                fontSize: 22, fontWeight: FontWeight.w800, height: 1.2),
+              // Only a hand-typed car is editable; the catalog's own records
+              // are rebuilt from the pipeline and would lose any edit.
+              if (release.isCustom)
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  tooltip: es ? 'Editar' : 'Edit',
+                  onPressed: () {
+                    final custom = state.customById(release.id);
+                    if (custom == null) return;
+                    // Grab the navigator before popping: closing the sheet
+                    // deactivates this context, so it cannot be used to push
+                    // afterwards. The sheet has to close first, because
+                    // editing can delete the car and would leave the sheet
+                    // showing a record that no longer exists.
+                    final navigator = Navigator.of(context);
+                    navigator.pop();
+                    navigator.push(MaterialPageRoute(
+                      builder: (_) => ChangeNotifierProvider<AppState>.value(
+                        value: state,
+                        child: CustomReleaseForm(existing: custom),
+                      ),
+                    ));
+                  },
+                ),
+            ],
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -112,7 +114,7 @@ class _ReleaseDetailSheet extends StatelessWidget {
                   label: owned
                       ? (es ? 'La tengo' : 'Owned')
                       : (es ? 'Marcar como mía' : 'Mark as owned'),
-                  color: owned ? Colors.green.shade600 : AppTheme.surfaceCard,
+                  color: owned ? AppTheme.ownedGreen : AppTheme.surfaceCard,
                   onPressed: () => state.toggleOwned(release.id),
                 ),
               ),
@@ -124,6 +126,8 @@ class _ReleaseDetailSheet extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 18),
+          _MyCopy(release: release),
           const SizedBox(height: 22),
           FutureBuilder<ReleaseDetail?>(
             future: state.detail(release.id),
@@ -177,6 +181,241 @@ class _ReleaseDetailSheet extends StatelessWidget {
   }
 }
 
+/// The hero photo, with the door to replacing it.
+///
+/// The replace affordance sits on the picture itself rather than in a menu:
+/// the moment a collector wants it is the moment they are looking at a photo
+/// that shows the wrong car.
+class _DetailPhoto extends StatelessWidget {
+  final Release release;
+  const _DetailPhoto({required this.release});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final es = state.isEs;
+    final overridden = state.hasPhotoOverride(release.id);
+    final hasAny = overridden || release.hasPhoto;
+
+    return Container(
+      height: hasAny ? 210 : 150,
+      margin: const EdgeInsets.only(bottom: 18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (hasAny)
+            ReleasePhoto(release: release, decodeWidth: 420)
+          else
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.no_photography_outlined,
+                      color: Colors.white.withValues(alpha: 0.25), size: 30),
+                  const SizedBox(height: 8),
+                  Text(
+                    es
+                        ? 'Sin foto verificada del juguete'
+                        : 'No verified toy photo yet',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.45)),
+                  ),
+                ],
+              ),
+            ),
+          if (overridden)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.person, size: 11),
+                    const SizedBox(width: 4),
+                    Text(es ? 'Tu foto' : 'Your photo',
+                        style: const TextStyle(
+                            fontSize: 10, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+            ),
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.62),
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => showPhotoSourceSheet(context, release),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(hasAny ? Icons.edit : Icons.add_a_photo_outlined,
+                          size: 14),
+                      const SizedBox(width: 6),
+                      Text(
+                        hasAny
+                            ? (es ? 'Cambiar foto' : 'Change photo')
+                            : (es ? 'Añadir foto' : 'Add photo'),
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Price, shop, date and note for the collector's own copy.
+///
+/// Shown only once they own it: asking what someone paid for a car they do not
+/// have is noise on every one of 3,470 cards.
+class _MyCopy extends StatelessWidget {
+  final Release release;
+  const _MyCopy({required this.release});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    if (!state.isOwned(release.id)) return const SizedBox.shrink();
+
+    final es = state.isEs;
+    final item = state.itemFor(release.id);
+    final rows = _rows(item, state.currency, es);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceCard,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.inventory_2_outlined,
+                  size: 17, color: Colors.white.withValues(alpha: 0.65)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  es ? 'Mi ejemplar' : 'My copy',
+                  style: const TextStyle(
+                      fontSize: 14.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              TextButton(
+                onPressed: () => showCollectionItemForm(
+                  context,
+                  releaseId: release.id,
+                  title: release.name(state.lang),
+                ),
+                child: Text(
+                  rows.isEmpty && item.note.isEmpty
+                      ? (es ? 'Añadir' : 'Add')
+                      : (es ? 'Editar' : 'Edit'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          if (rows.isEmpty && item.note.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 6, top: 2),
+              child: Text(
+                es
+                    ? 'Anota cuánto te costó, dónde lo compraste y cuándo.'
+                    : 'Record what it cost, where you bought it and when.',
+                style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: Colors.white.withValues(alpha: 0.45)),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 6),
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, right: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 108,
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: Colors.white.withValues(alpha: 0.45)),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        value,
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (item.note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: 6),
+                child: Text(
+                  item.note,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.45,
+                    color: Colors.white.withValues(alpha: 0.8),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static List<(String, String)> _rows(
+      CollectionItem item, String currency, bool es) {
+    return [
+      if (item.price != null)
+        (
+          es ? 'Precio' : 'Price',
+          '$currency ${item.price! == item.price!.roundToDouble() ? item.price!.toStringAsFixed(0) : item.price!.toStringAsFixed(2)}'
+        ),
+      if (item.boughtAt.isNotEmpty)
+        (es ? 'Comprado en' : 'Bought at', item.boughtAt),
+      if (item.purchaseDate != null)
+        (es ? 'Fecha' : 'Date', formatDate(item.purchaseDate!)),
+    ];
+  }
+}
+
 /// The releases this card folded together, each tickable on its own.
 ///
 /// This is what keeps the levels honest: Beginner collapses the browse list but
@@ -208,7 +447,7 @@ class _GroupMembers extends StatelessWidget {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: owned == entry.count
-                    ? Colors.green.shade400
+                    ? AppTheme.ownedGreenBright
                     : Colors.white.withValues(alpha: 0.55),
               ),
             ),
@@ -252,11 +491,12 @@ class _MemberRow extends StatelessWidget {
             SizedBox(
               width: 46,
               height: 38,
-              child: release.hasPhoto
-                  ? Image.asset(release.assetPath,
-                      fit: BoxFit.contain, cacheWidth: 110)
-                  : Icon(Icons.directions_car,
-                      color: Colors.white.withValues(alpha: 0.2), size: 18),
+              child: ReleasePhoto(
+                release: release,
+                decodeWidth: 46,
+                placeholder: Icon(Icons.directions_car,
+                    color: Colors.white.withValues(alpha: 0.2), size: 18),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -304,7 +544,7 @@ class _MemberRow extends StatelessWidget {
               isOwned ? Icons.check_circle : Icons.circle_outlined,
               size: 22,
               color: isOwned
-                  ? Colors.green.shade500
+                  ? AppTheme.ownedGreenBright
                   : Colors.white.withValues(alpha: 0.25),
             ),
           ],
@@ -359,11 +599,12 @@ class _SameCasting extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: s.hasPhoto
-                            ? Image.asset(s.assetPath,
-                                fit: BoxFit.contain, cacheWidth: 176)
-                            : const Icon(Icons.directions_car,
-                                color: Colors.white24),
+                        child: ReleasePhoto(
+                          release: s,
+                          decodeWidth: 88,
+                          placeholder: const Icon(Icons.directions_car,
+                              color: Colors.white24),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),

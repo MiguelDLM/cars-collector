@@ -1,7 +1,7 @@
 name: disney_cars_diecast_collector
 description: "Catálogo y rastreador de colección para vehículos Disney Pixar Cars die-cast de Mattel."
 publish_to: 'none'
-version: 2.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -11,6 +11,19 @@ dependencies:
     sdk: flutter
   provider: ^6.1.2
   shared_preferences: ^2.2.3
+  # User-supplied photos: picked from the camera roll or pulled off the web,
+  # written to the app's documents directory rather than the read-only bundle.
+  image_picker: ^1.1.2
+  path_provider: ^2.1.4
+  http: ^1.2.2
+  # Exports: a zip so photo bytes travel with the JSON that references them,
+  # and a share sheet so the file can actually leave the device.
+  archive: ^3.6.1
+  share_plus: ^10.0.2
+  file_picker: ^8.1.2
+  # Reads name, version and package id back out of the built artifact, so the
+  # footer and the export manifests cannot drift from what actually shipped.
+  package_info_plus: ^8.0.2
 
 dev_dependencies:
   flutter_test:
@@ -21,6 +34,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/ico.png
     - assets/data/catalog.json
     - assets/data/details.json
     - assets/photos/

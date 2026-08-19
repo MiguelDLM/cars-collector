@@ -1,10 +1,17 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import '../models/catalog_entry.dart';
+import '../models/collection_item.dart';
 import '../models/collector_level.dart';
+import '../models/custom_release.dart';
 import '../models/release.dart';
+import 'app_info.dart';
 import 'catalog_repository.dart';
 import 'collection_store.dart';
+import 'export_service.dart';
+import 'import_service.dart';
+import 'user_photo_store.dart';
 
 enum OwnershipFilter { all, owned, wishlist, missing }
 
@@ -12,6 +19,7 @@ enum OwnershipFilter { all, owned, wishlist, missing }
 class AppState extends ChangeNotifier {
   final CatalogRepository _catalog = CatalogRepository();
   final CollectionStore _store = CollectionStore();
+  final UserPhotoStore _photos = UserPhotoStore();
 
   bool _loading = true;
   String _lang = 'es';
@@ -48,6 +56,32 @@ class AppState extends ChangeNotifier {
   bool isOwned(String id) => _store.isOwned(id);
   bool isWishlisted(String id) => _store.isWishlisted(id);
   String noteFor(String id) => _store.noteFor(id);
+  CollectionItem itemFor(String id) => _store.itemFor(id);
+
+  /// Currency symbol prices are shown in. A bare number on a purchase record
+  /// is ambiguous the moment the collector buys anything abroad.
+  String get currency => _store.currency ?? '€';
+
+  int get customCount => _catalog.custom.length;
+
+  /// Owned records that came from the shipped catalog. Pairs with
+  /// [bundledCount] so the completion bar compares like with like.
+  int get ownedBundledCount =>
+      _store.owned.where((id) => !CustomRelease.isCustomId(id)).length;
+
+  /// How many releases the shipped catalog holds. Progress is measured against
+  /// this rather than [all] so adding a custom car cannot push the percentage
+  /// down.
+  int get bundledCount => _catalog.bundled.length;
+
+  /// Absolute path to the collector's own photo for [id], or null if they have
+  /// not supplied one. Used for both replaced catalog photos and custom cars.
+  String? photoPathFor(String id) {
+    final file = _store.photoOverrideFor(id);
+    return file == null ? null : _photos.pathFor(file);
+  }
+
+  bool hasPhotoOverride(String id) => _store.photoOverrideFor(id) != null;
 
   bool get hasActiveFilter =>
       _query.isNotEmpty ||
@@ -56,7 +90,9 @@ class AppState extends ChangeNotifier {
       _ownership != OwnershipFilter.all;
 
   Future<void> init() async {
-    await Future.wait([_catalog.load(), _store.load()]);
+    await Future.wait(
+        [_catalog.load(), _store.load(), _photos.init(), AppInfo.load()]);
+    _catalog.setCustom(_store.customs.map((c) => c.toRelease()).toList());
     final storedLevel = _store.level;
     _levelChosen = storedLevel != null;
     _level = CollectorLevel.fromName(storedLevel);
@@ -158,6 +194,140 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setItem(String id, CollectionItem item) async {
+    await _store.setItem(id, item);
+    notifyListeners();
+  }
+
+  Future<void> setCurrency(String symbol) async {
+    await _store.setCurrency(symbol);
+    notifyListeners();
+  }
+
+  // --- Custom cars ---------------------------------------------------------
+
+  /// Looks up the editable record behind a custom card. Null for a catalog
+  /// release, which is what the UI checks before offering "edit".
+  CustomRelease? customById(String id) {
+    for (final c in _store.customs) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  /// Adds or updates a hand-typed car. New ones are marked owned: a collector
+  /// types in a car because it is on their shelf, and making them tick it
+  /// afterwards is a step that serves nothing.
+  Future<void> saveCustom(CustomRelease car, {bool markOwned = false}) async {
+    await _store.saveCustom(car);
+    if (markOwned && !_store.isOwned(car.id)) await _store.toggleOwned(car.id);
+    _syncCustoms();
+    notifyListeners();
+  }
+
+  Future<void> deleteCustom(String id) async {
+    final orphanedPhoto = await _store.deleteCustom(id);
+    await _photos.delete(orphanedPhoto);
+    _syncCustoms();
+    notifyListeners();
+  }
+
+  void _syncCustoms() {
+    _catalog.setCustom(_store.customs.map((c) => c.toRelease()).toList());
+    _regroup();
+  }
+
+  // --- Exports -------------------------------------------------------------
+
+  /// Builds an exporter over the live stores.
+  ///
+  /// Made on demand rather than held as a field: it owns no state, and the
+  /// temporary directory is only worth resolving when something is actually
+  /// being exported.
+  Future<ExportService> exporter() async => ExportService(
+        catalog: _catalog,
+        store: _store,
+        photos: _photos,
+        tempDir: await getTemporaryDirectory(),
+      );
+
+  /// True when there is anything worth exporting, so the UI can explain the
+  /// emptiness instead of handing over a file with no rows in it.
+  bool get hasAnythingToExport =>
+      _store.owned.isNotEmpty ||
+      _store.wishlist.isNotEmpty ||
+      _store.customs.isNotEmpty ||
+      _store.photoOverrides.isNotEmpty;
+
+  int get replacedPhotoCount => _store.photoOverrides.length;
+
+  // --- Restore -------------------------------------------------------------
+
+  /// What restoring [preview] would displace, so the confirmation can put a
+  /// number on what is about to be lost rather than saying "your data".
+  Map<String, int> get currentTotals => {
+        'owned': _store.owned.length,
+        'wishlist': _store.wishlist.length,
+        'custom': _store.customs.length,
+        'items': _store.items.length,
+        'photos': _store.photoOverrides.length,
+      };
+
+  /// Replaces the entire collection with a backup's contents.
+  ///
+  /// Photos first, then the store: a photo file written for an override that
+  /// never lands is a stray file, while an override pointing at a file that
+  /// was never written is a broken card. The cheaper failure goes first.
+  Future<void> restore(ImportPreview preview) async {
+    await _photos.deleteAll();
+    for (final e in preview.photoBytes.entries) {
+      await _photos.writeNamed(e.key, e.value);
+    }
+
+    await _store.replaceAll(
+      owned: preview.owned,
+      wishlist: preview.wishlist,
+      items: preview.items,
+      customs: preview.customs,
+      photos: preview.photos,
+      currency: preview.currency,
+      level: preview.level,
+    );
+
+    _level = CollectorLevel.fromName(_store.level);
+    _levelChosen = _store.level != null;
+    _syncCustoms();
+    notifyListeners();
+  }
+
+  // --- Photos --------------------------------------------------------------
+
+  /// Stores [bytes] as the photo for [id], replacing any previous one.
+  ///
+  /// Used for a catalog record whose shipped photo is wrong and for a custom
+  /// car that has none; from here down they are the same operation.
+  Future<void> setPhotoBytes(String id, List<int> bytes,
+      {String extension = 'jpg'}) async {
+    final name = await _photos.save(id, bytes, extension: extension);
+    final previous = await _store.setPhotoOverride(id, name);
+    await _photos.delete(previous);
+    notifyListeners();
+  }
+
+  Future<void> setPhotoFromFile(String id, String sourcePath) async {
+    final name = await _photos.saveFrom(id, sourcePath);
+    final previous = await _store.setPhotoOverride(id, name);
+    await _photos.delete(previous);
+    notifyListeners();
+  }
+
+  /// Drops the collector's photo, revealing the catalog's again.
+  Future<void> clearPhotoOverride(String id) async {
+    final previous = await _store.clearPhotoOverride(id);
+    await _photos.delete(previous);
+    notifyListeners();
+  }
+
   Future<ReleaseDetail?> detail(String id) => _catalog.detail(id);
 
   /// Releases matching a blind-bag stamp such as `U45A/12`.
@@ -219,20 +389,47 @@ class AppState extends ChangeNotifier {
     }).toList(growable: false);
   }
 
-  Map<String, int> statsByCollection() {
-    final m = <String, int>{};
-    for (final r in _catalog.releases) {
-      if (_store.isOwned(r.id)) {
-        m[r.collectionType] = (m[r.collectionType] ?? 0) + 1;
-      }
-    }
-    return m;
-  }
+  // --- Progress, in the unit the current level browses in -------------------
 
-  Map<String, int> totalByCollection() {
+  /// Cards from the shipped catalog at the current level. A custom car is the
+  /// collector's own addition, so it never counts towards completing the
+  /// catalog -- adding one must not make the bar fall.
+  Iterable<CatalogEntry> get _bundledEntries =>
+      _entries.where((e) => !e.representative.isCustom);
+
+  /// Cards the collector has at least one of.
+  ///
+  /// "At least one" rather than "all", because that is what the Mine tab
+  /// lists and the two numbers have to agree. At Beginner level owning any
+  /// Luigi is owning Luigi.
+  int get levelOwnedCount =>
+      _bundledEntries.where((e) => ownedIn(e) > 0).length;
+
+  int get levelTotalCount => _bundledEntries.length;
+
+  /// Owned cards per collection line, at the current level.
+  ///
+  /// A grouped card is counted against every line its members span: at
+  /// Beginner level a character with both a Mini Racer and a mainline is
+  /// progress on both lines. The per-line totals therefore sum to more than
+  /// [levelTotalCount], which is correct -- they answer "how much of this
+  /// line do I have", not "how do the lines partition the catalog".
+  Map<String, int> statsByCollection() => _byCollection(ownedOnly: true);
+
+  Map<String, int> totalByCollection() => _byCollection(ownedOnly: false);
+
+  Map<String, int> _byCollection({required bool ownedOnly}) {
     final m = <String, int>{};
-    for (final r in _catalog.releases) {
-      m[r.collectionType] = (m[r.collectionType] ?? 0) + 1;
+    for (final e in _entries) {
+      final lines = <String>{};
+      for (final r in e.members) {
+        if (r.collectionType.isEmpty) continue;
+        if (ownedOnly && !_store.isOwned(r.id)) continue;
+        lines.add(r.collectionType);
+      }
+      for (final line in lines) {
+        m[line] = (m[line] ?? 0) + 1;
+      }
     }
     return m;
   }

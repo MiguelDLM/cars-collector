@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import 'screens/catalog_screen.dart';
+import 'screens/custom_release_form.dart';
 import 'screens/decoder_screen.dart';
 import 'screens/level_setup_screen.dart';
 import 'screens/profile_screen.dart';
@@ -107,6 +108,15 @@ class _OwnedTabState extends State<_OwnedTab> {
           ),
         ],
       ),
+      // "Add a car" belongs here rather than in the catalog: a collector
+      // reaches for it when the shelf holds something the catalog does not.
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppTheme.racingRed,
+        foregroundColor: Colors.white,
+        onPressed: () => openCustomReleaseForm(context),
+        icon: const Icon(Icons.add),
+        label: Text(es ? 'Añadir coche' : 'Add car'),
+      ),
       body: owned.isEmpty
           ? Center(
               child: Padding(
@@ -125,8 +135,8 @@ class _OwnedTabState extends State<_OwnedTab> {
                     const SizedBox(height: 6),
                     Text(
                       es
-                          ? 'Toca el botón + sobre cualquier foto del catálogo para agregarlo aquí.'
-                          : 'Tap the + on any catalog photo to add it here.',
+                          ? 'Toca el botón + sobre cualquier foto del catálogo para agregarlo aquí, o añade uno que no esté en el catálogo.'
+                          : 'Tap the + on any catalog photo to add it here, or add one the catalog does not have.',
                       textAlign: TextAlign.center,
                       style:
                           TextStyle(color: Colors.white.withValues(alpha: 0.5)),

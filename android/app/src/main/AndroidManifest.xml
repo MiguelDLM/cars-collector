@@ -1,8 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Web photo search and download. Debug builds get this implicitly from
+         the Flutter tooling; release builds do not, so without it the "search
+         the web" picker fails only once the app is shipped. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- No CAMERA permission on purpose: image_picker hands off to the system
+         camera app via ACTION_IMAGE_CAPTURE, and declaring the permission
+         would oblige us to request it at runtime for no added capability. -->
+
     <application
-        android:label="Cars Collector"
+        android:label="Cars collector"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <activity
             android:name=".MainActivity"
             android:exported="true"

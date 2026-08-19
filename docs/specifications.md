@@ -71,6 +71,44 @@ mano en `tools/verified_web_photos.txt` tras verlas en
 Cuesta cobertura — de 98.1% a 91.3% — y es el precio correcto: un lanzamiento
 sin foto es honesto, uno con la foto de otro producto no.
 
+### La salida de emergencia: la foto del usuario
+
+Las dos reglas anteriores dejan huecos a propósito, y aun con la regla estricta
+una foto puede acabar en la tarjeta equivocada. La app deja al coleccionista
+reemplazar cualquier foto desde la galería, la cámara o una búsqueda en
+internet.
+
+Es la misma búsqueda de `fetch_web_photos.py` — mismo endpoint, mismo orden que
+antepone tiendas y coleccionistas y hunde los wikis de fans — pero **quién
+decide es distinto**. El script tenía que adivinar, por eso queda detrás de una
+hoja de revisión; aquí el coleccionista está mirando los resultados con el
+juguete en la mano, así que el orden solo tiene que subir los candidatos
+plausibles y él elige.
+
+Las fotos del usuario:
+
+- **Siempre ganan** sobre la del catálogo. La única razón para poner una es que
+  la del catálogo estuviera mal o faltara.
+- **Nunca entran al bundle.** Viven en `<documentos>/user_photos/`, así que
+  reconstruir el catálogo no las toca y publicar la app no las distribuye.
+- **Se pueden deshacer**: quitar la del usuario devuelve la del catálogo.
+
+Esto no relaja la regla estricta de la tubería, la complementa: la tubería
+sigue prefiriendo no poner foto antes que poner una equivocada, y el
+coleccionista rellena el hueco cuando puede verificarlo él mismo.
+
+### Y vuelven al catálogo
+
+Una foto verificada contra el objeto real es mejor evidencia que cualquier
+emparejamiento por nombre, así que no se queda en un solo dispositivo:
+`Perfil → Exportar e importar → Aportación al catálogo` la empaqueta y
+`tools/import_contribution.py` la devuelve a la tubería, donde gana tanto a la
+foto de la wiki como a la de búsqueda web.
+
+Esto convierte la app en la superficie de edición del catálogo, que es donde
+tiene sentido que esté: es el único sitio donde alguien está mirando la tarjeta
+y el juguete a la vez.
+
 ## 2. Prioridad móvil
 
 La app móvil manda; la página web se genera a partir del mismo catálogo y con el
