@@ -48,6 +48,16 @@ assets se releen al arrancar.
 flutter run -d R5CX33LMKED      # o simplemente: flutter run
 ```
 
+Si lo lanzas en segundo plano (sin terminal interactiva donde teclear `r`),
+usa `--pid-file` y mándale señales:
+
+```bash
+flutter run -d R5CX33LMKED --pid-file=/tmp/flutter_run.pid &
+
+kill -USR1 $(cat /tmp/flutter_run.pid)   # hot reload
+kill -USR2 $(cat /tmp/flutter_run.pid)   # hot restart
+```
+
 ## Notas del proyecto
 
 - `applicationId`: `com.migueldlm.disney_cars_diecast_collector`
