@@ -18,6 +18,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Product lines that must never share a photograph. A Mini Racer is a different
+# physical toy from the 1:55 mainline car of the same character, a Glow Racer is
+# moulded in translucent plastic, and a Color Changer has different paint -- so a
+# photo only fits a release when both agree on which of these it is.
+LINE_MARKERS = {
+    'mini': re.compile(r'mini racers?|mini racer', re.I),
+    'glow': re.compile(r'glow racers?|glow in the dark|\bglow\b|neon racers?', re.I),
+    'changer': re.compile(r'color changers?|colour changers?|color changer', re.I),
+    'lights': re.compile(r'lights? (and |& |n )?sounds?|lights and sounds', re.I),
+    'rescue': re.compile(r'race (and |& )?rescue', re.I),
+}
+
+
+def line_tags(text):
+    """Which product lines a name claims. Empty means the plain 1:55 mainline."""
+    flat = re.sub(r'[^a-z0-9]+', ' ', text.lower())
+    return frozenset(k for k, pattern in LINE_MARKERS.items()
+                     if pattern.search(flat))
+
+
 # Words describing the photograph rather than the product identity.
 QUALIFIER = {
     'die', 'cast', 'diecast', 'dies', 'casts', 'main', 'stockshot', 'stock',
@@ -35,6 +55,11 @@ DISQUALIFY = re.compile(
     r'checklist|scale|comparison|size|lineup|collection\b', re.I)
 
 IS_DIECAST = re.compile(r'die[\s_-]?cast|diecast', re.I)
+# Line-specific toy photos are often named by the line instead of "die-cast"
+# ("Cars_3_McQueen_Mini_Racer.png", "Glow_Racer_Ramone_Diecast.png"), so the
+# pool has to admit them or those lines fall back to a mainline photo.
+IS_LINE_PHOTO = re.compile(
+    r'mini[_\s-]?racers?|glow[_\s-]?racers?|color[_\s-]?changers?', re.I)
 
 # Shorthand collectors use that the wiki spells out in full.
 ALIAS_EXPAND = {'mcqueen': 'lightning', 'hornet': 'hudson', 'king': 'strip'}
@@ -65,9 +90,17 @@ def tokens(s):
     return re.findall(r'[a-z0-9]+', s)
 
 
+# Line words are compared through line_tags, not as part of the identity, so
+# "Sheriff (Color Changers)" and "Sheriff" share an identity but not a line.
+LINE_WORDS = {'mini', 'racer', 'racers', 'glow', 'neon', 'dark', 'color',
+              'colour', 'changer', 'changers', 'lights', 'sounds', 'sound',
+              'rescue', 'race', 'led'}
+
+
 def identity(s):
     t = {x for x in tokens(s)
-         if x not in QUALIFIER and not x.isdigit() and len(x) > 1}
+         if x not in QUALIFIER and x not in LINE_WORDS
+         and not x.isdigit() and len(x) > 1}
     for short, implied in ALIAS_EXPAND.items():
         if short in t:
             t.add(implied)
@@ -97,10 +130,11 @@ def build_index():
             'keep in version control)')
     imgs = json.loads(index_path.read_text())
     pool = [i for i in imgs
-            if IS_DIECAST.search(i['name']) and not DISQUALIFY.search(i['name'])]
+            if (IS_DIECAST.search(i['name']) or IS_LINE_PHOTO.search(i['name']))
+            and not DISQUALIFY.search(i['name'])]
     idx = collections.defaultdict(list)
     for i in pool:
-        idx[identity(i['name'])].append(i)
+        idx[(identity(i['name']), line_tags(i['name']))].append(i)
     for k in idx:
         idx[k].sort(key=photo_rank)
     return idx, pool
@@ -134,17 +168,28 @@ def release_keys(rec):
     return keys
 
 
+def release_line(rec):
+    """The lines a release belongs to, from its collection AND its name."""
+    return line_tags(f"{rec.get('collectionType', '')} {rec['nameEn']}")
+
+
 def main():
     idx, pool = build_index()
     db = json.loads((ROOT / 'tools' / 'stage1_clean.json').read_text())
-    print(f'single-toy photo pool: {len(pool)}   distinct identities: {len(idx)}')
+    by_line = collections.Counter(ln for _, ln in idx)
+    print(f'single-toy photo pool: {len(pool)}   distinct identity+line: {len(idx)}')
+    for ln, n in sorted(by_line.items(), key=lambda x: -x[1])[:6]:
+        print(f'    {"mainline" if not ln else "+".join(sorted(ln)):22s} {n}')
 
     assigned, review, missing = {}, {}, []
     for r in db:
+        want_line = release_line(r)
         hit = None
         for k in release_keys(r):
-            if k in idx:
-                hit = idx[k][0]
+            # The line must match exactly: a mainline car may not borrow a Mini
+            # Racer photo, and vice versa.
+            if (k, want_line) in idx:
+                hit = idx[(k, want_line)][0]
                 break
         if hit:
             assigned[r['id']] = {'name': hit['name'], 'url': hit['url'],
@@ -154,7 +199,8 @@ def main():
         cands = []
         if keys:
             rk = keys[0]
-            cands = [imgs[0] for k, imgs in idx.items() if rk < k]
+            cands = [imgs[0] for (k, ln), imgs in idx.items()
+                     if ln == want_line and rk < k]
             cands.sort(key=photo_rank)
         if cands:
             review[r['id']] = [{'name': c['name'], 'url': c['url']} for c in cands[:4]]

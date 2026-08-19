@@ -91,14 +91,27 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     REVIEW.mkdir(parents=True, exist_ok=True)
 
+    # The line has to reach both the query and the filename. Searching a plain
+    # "Sheriff Mattel die-cast" for a Glow Racers gap returns the mainline car,
+    # which is the wrong-line reuse this fallback exists to avoid; and without
+    # the line in the filename two lines of one character overwrite each other.
+    LINE_QUERY = {
+        'Mini Racers': 'Mini Racers',
+        'Glow Racers': 'Glow Racers glow in the dark',
+        'Color Changers': 'Color Changers',
+    }
+
     found, failed = {}, []
     for n, rec in enumerate(missing, 1):
         name = re.sub(r'\(.*?\)', '', rec['nameEn']).strip()
-        query = f'{name} Mattel Disney Pixar Cars die-cast'
-        target = f'web_{slugify(name)}.webp'
+        line = rec.get('collectionType', '')
+        query = ' '.join(filter(None, [
+            name, LINE_QUERY.get(line, ''), 'Mattel Disney Pixar Cars die-cast']))
+        target = f'web_{slugify(name)}_{slugify(line) or "mainline"}.webp'
         dest = OUT / target
         if dest.exists():
-            found[rec['id']] = {'file': target, 'query': query, 'needsReview': True}
+            found[rec['id']] = {'file': target, 'query': query,
+                                'line': line, 'needsReview': True}
             continue
         try:
             results = sorted(search_images(query), key=score, reverse=True)
@@ -114,7 +127,7 @@ def main():
                     im.thumbnail((MAX_W, MAX_H), Image.LANCZOS)
                     im.save(dest, 'WEBP', quality=QUALITY, method=6)
                     found[rec['id']] = {
-                        'file': target, 'query': query,
+                        'file': target, 'query': query, 'line': line,
                         'source': r['image'], 'needsReview': True}
                     saved = True
                     break

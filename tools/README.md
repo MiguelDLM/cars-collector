@@ -16,6 +16,7 @@ python3 tools/fetch_web_photos.py   # 3b lo que la wiki no tiene
 python3 tools/build_catalog.py      # 4  catálogo optimizado   -> assets/data/
 python3 tools/build_web.py          # 5  página web            -> index.html
 python3 tools/build_review_sheet.py # 6  hoja de revisión visual
+python3 tools/prune_photos.py       # 7  borra fotos que ya nadie usa
 ```
 
 La etapa 0 sólo hace falta después de clonar el repo, o cuando quieras recoger
@@ -38,7 +39,8 @@ todo lo descartado en `stage1_dropped.json`, separado por motivo.
 
 **2 · `match_photos.py`** — Empareja cada lanzamiento con una fotografía del
 juguete en `dpcarswiki.com`. **Estricto a propósito**: solo asigna cuando los
-tokens de identidad coinciden exactamente. Lo ambiguo va a la cola de revisión.
+tokens de identidad coinciden exactamente **y la línea también** — un Mini Racer
+no puede usar la foto del 1:55. Lo ambiguo va a la cola de revisión.
 
 **3 · `fetch_photos.py`** — Descarga y convierte a WebP de 640×480. Es amable
 con la wiki (0.15 s entre peticiones) y reanudable: si el archivo ya existe, lo
@@ -53,6 +55,10 @@ imprime cuántas tarjetas da cada nivel.
 
 **4 · `build_catalog.py`** — Emite `catalog.json` (arranque) y `details.json`
 (bajo demanda), internando las cadenas repetidas.
+
+**7 · `prune_photos.py`** — Borra los `.webp` que el catálogo ya no referencia.
+Cambiar las reglas de emparejamiento deja atrás la selección anterior; al hacer
+las fotos conscientes de la línea quedaron 148 huérfanas (4.8 MB).
 
 **6 · `build_review_sheet.py`** — Genera `tools/review_photos.html`: ábrelo en
 el navegador para aprobar o rechazar visualmente lo no verificado.

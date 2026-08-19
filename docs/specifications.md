@@ -20,6 +20,29 @@ anterior listaba `wiki-render` como una fuente válida y apuntaba a
 2. **Búsqueda web** (marketplaces de coleccionistas y listados de tienda) para
    lo que la wiki no cubre. Consulta: `"<nombre> Mattel Disney Pixar Cars die-cast"`.
 
+### La línea es parte de la identidad
+
+Un Mini Racer es un juguete **físicamente distinto** del 1:55 del mismo
+personaje; un Glow Racer va moldeado en plástico translúcido y un Color Changer
+lleva otra pintura. Por eso una foto solo sirve para un lanzamiento si **ambos
+coinciden en la línea**.
+
+La primera versión del matcher no lo hacía: al no encontrar foto para el nombre
+completo caía al nombre pelado del personaje, y así 111 fotos terminaron
+compartidas entre líneas, afectando a 977 lanzamientos (36%). Rayo McQueen usaba
+la misma imagen para Mainline, Mini, Glow y Color Changers.
+
+Ahora el nombre del archivo y el del lanzamiento se comparan en dos partes
+separadas — **identidad** (quién es) y **línea** (de qué serie) — y las dos
+tienen que coincidir. Si no hay foto de la línea correcta, el lanzamiento se
+queda sin foto y pasa a la búsqueda web con la línea incluida en la consulta;
+nunca hereda la del 1:55.
+
+Esto obligó a ampliar el pool: muchas fotos por línea no llevan "die-cast" en el
+nombre (`Cars_3_McQueen_Mini_Racer.png`, `Glow_Racer_Ramone_Diecast.png`,
+`Color_Changers_Jackson_Storm.jpg`), así que el filtro las admite por el nombre
+de la línea además de por "die-cast".
+
 ### Regla de asignación estricta
 
 Una foto se asigna automáticamente **solo si los tokens de identidad del nombre

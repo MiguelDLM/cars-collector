@@ -136,6 +136,23 @@ void main() {
     );
   });
 
+  test('a photo is never shared across product lines', () {
+    // A Mini Racer is a different physical toy from the 1:55 mainline car of
+    // the same character; a Glow Racer is moulded in translucent plastic and a
+    // Color Changer wears different paint. Matching on the character name alone
+    // gave all four the same photograph.
+    final linesByPhoto = <String, Set<String>>{};
+    for (final r in releases) {
+      if (!r.hasPhoto) continue;
+      linesByPhoto.putIfAbsent(r.photo!, () => {}).add(r.collectionType);
+    }
+    final shared = linesByPhoto.entries
+        .where((e) => e.value.length > 1)
+        .map((e) => '${e.key} -> ${e.value.toList()..sort()}')
+        .toList();
+    expect(shared, isEmpty);
+  });
+
   test('every release carries both grouping keys', () {
     expect(releases.where((r) => r.characterId < 0), isEmpty);
     expect(releases.where((r) => r.variantId < 0), isEmpty);
