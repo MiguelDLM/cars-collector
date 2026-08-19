@@ -5,10 +5,53 @@ import 'package:provider/provider.dart';
 import 'package:disney_cars_diecast_collector/data/app_state.dart';
 import 'package:disney_cars_diecast_collector/ui/app_shell.dart';
 import 'package:disney_cars_diecast_collector/ui/theme/app_theme.dart';
+import 'package:disney_cars_diecast_collector/models/collector_level.dart';
 
 void main() {
-  testWidgets('shell boots and shows the four destinations', (tester) async {
+  testWidgets('first run asks for a collector level before the catalog',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await tester.runAsync(() => state.init());
+    expect(state.levelChosen, isFalse);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.dark, home: const AppShell()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('¿Cómo coleccionas?'), findsOneWidget);
+    expect(find.text('Catálogo'), findsNothing);
+
+    await tester.tap(find.text('Empezar'));
+    await tester.pump();
+    expect(state.levelChosen, isTrue);
+    expect(find.text('Catálogo'), findsOneWidget);
+  });
+
+  testWidgets('level changes how many cards the catalog shows', (tester) async {
+    SharedPreferences.setMockInitialValues({'collector_level': 'pro'});
+    final state = AppState();
+    await tester.runAsync(() => state.init());
+
+    expect(state.level, CollectorLevel.pro);
+    final pro = state.results.length;
+
+    await tester.runAsync(() => state.setLevel(CollectorLevel.beginner));
+    final beginner = state.results.length;
+
+    expect(beginner, lessThan(pro));
+    // Collapsing the list must not drop releases from the app.
+    final reachable =
+        state.results.fold<int>(0, (sum, e) => sum + e.count);
+    expect(reachable, state.all.length);
+  });
+
+  testWidgets('shell boots and shows the four destinations', (tester) async {
+    SharedPreferences.setMockInitialValues({'collector_level': 'beginner'});
     final state = AppState();
 
     // Reading the catalog asset is real async I/O, which the fake-async test
@@ -28,11 +71,11 @@ void main() {
     expect(find.text('Catálogo'), findsOneWidget);
     expect(find.text('Decoder'), findsOneWidget);
     expect(find.text('Mi colección'), findsOneWidget);
-    expect(find.text('Progreso'), findsOneWidget);
+    expect(find.text('Perfil'), findsOneWidget);
   });
 
   testWidgets('search narrows the catalog', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'collector_level': 'beginner'});
     final state = AppState();
     await tester.runAsync(() => state.init());
 
@@ -52,6 +95,6 @@ void main() {
 
     expect(state.results.length, lessThan(before));
     expect(state.results, isNotEmpty);
-    expect(state.results.every((r) => r.searchKey.contains('luigi')), isTrue);
+    expect(state.results.every((e) => e.searchKey.contains('luigi')), isTrue);
   });
 }

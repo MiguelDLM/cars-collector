@@ -18,6 +18,8 @@ Three changes drive the size reduction:
 import json, collections
 from pathlib import Path
 
+from derive_tiers import derive
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'assets' / 'data'
 
@@ -54,6 +56,13 @@ def main():
     # separately and surfaced in the review sheet.
     web_files = {rid: info['file'] for rid, info in web['found'].items()}
 
+    # Grouping keys for the three collector levels. See derive_tiers.py.
+    characters, variants, character_names = derive(releases)
+    char_index = {name: i for i, name in enumerate(character_names)}
+    variant_index = {}
+    for key in variants.values():
+        variant_index.setdefault(key, len(variant_index))
+
     movies, collections_, rarities, castings, photo_pool = (
         Pool(), Pool(), Pool(), Pool(), Pool())
 
@@ -81,6 +90,8 @@ def main():
             'p': photo_pool.id(photo_file) if photo_file else -1,
             'k': castings.id(casting),
             'b': r.get('blindBagCode') or None,
+            'ch': char_index[characters[rid]],
+            'vr': variant_index[variants[rid]],
         })
         detail_rows[rid] = {
             'de': r.get('descriptionEn') or None,
@@ -105,6 +116,7 @@ def main():
             'rarity': rarities.items,
             'casting': castings.items,
             'photo': photo_pool.items,
+            'character': character_names,
         },
         'releases': index_rows,
     }
@@ -120,6 +132,9 @@ def main():
     from_web = sum(1 for r in releases if r['id'] in web_files
                    and not name_to_file.get(assigned.get(r['id'], {}).get('name')))
     print(f'releases            : {len(index_rows)}  (was 4157)')
+    print(f'  nivel Pro          : {len(index_rows)} tarjetas')
+    print(f'  nivel Entusiasta   : {len(variant_index)} tarjetas')
+    print(f'  nivel Principiante : {len(character_names)} tarjetas')
     print(f'with a toy photo    : {with_photo}  ({with_photo/len(index_rows)*100:.1f}%)')
     print(f'  from the die-cast wiki (verified) : {with_photo - from_web}')
     print(f'  from web search (needs review)    : {from_web}')

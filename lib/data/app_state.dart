@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../models/catalog_entry.dart';
+import '../models/collector_level.dart';
 import '../models/release.dart';
 import 'catalog_repository.dart';
 import 'collection_store.dart';
@@ -17,7 +19,10 @@ class AppState extends ChangeNotifier {
   String? _collectionType;
   int? _year;
   OwnershipFilter _ownership = OwnershipFilter.all;
-  List<Release> _results = const [];
+  CollectorLevel _level = CollectorLevel.beginner;
+  bool _levelChosen = false;
+  List<CatalogEntry> _entries = const [];
+  List<CatalogEntry> _results = const [];
   Timer? _debounce;
 
   bool get isLoading => _loading;
@@ -27,7 +32,14 @@ class AppState extends ChangeNotifier {
   String? get collectionType => _collectionType;
   int? get year => _year;
   OwnershipFilter get ownership => _ownership;
-  List<Release> get results => _results;
+  CollectorLevel get level => _level;
+
+  /// False until a level has been picked, which is what shows the first-run
+  /// chooser. Changing the level later never returns this to false.
+  bool get levelChosen => _levelChosen;
+
+  List<CatalogEntry> get results => _results;
+  List<CatalogEntry> get entries => _entries;
   List<Release> get all => _catalog.releases;
   CatalogRepository get catalog => _catalog;
 
@@ -45,15 +57,33 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await Future.wait([_catalog.load(), _store.load()]);
+    final storedLevel = _store.level;
+    _levelChosen = storedLevel != null;
+    _level = CollectorLevel.fromName(storedLevel);
+    _lang = _store.language ?? _lang;
+    _regroup();
     _loading = false;
-    _apply();
     notifyListeners();
   }
 
-  void setLanguage(String lang) {
+  Future<void> setLanguage(String lang) async {
     if (_lang == lang) return;
     _lang = lang;
+    await _store.setLanguage(lang);
     notifyListeners();
+  }
+
+  Future<void> setLevel(CollectorLevel level) async {
+    _level = level;
+    _levelChosen = true;
+    await _store.setLevel(level.name);
+    _regroup();
+    notifyListeners();
+  }
+
+  void _regroup() {
+    _entries = CatalogEntry.group(_catalog.releases, _level);
+    _apply();
   }
 
   /// Debounced so a fast typist does not trigger a full scan per keystroke.
@@ -105,6 +135,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// How many of a group's members are owned, for the card's progress badge.
+  int ownedIn(CatalogEntry entry) =>
+      entry.members.where((r) => _store.isOwned(r.id)).length;
+
+  /// Cards a level would show, so the chooser can state the trade-off in
+  /// numbers instead of adjectives. Cheap enough to compute on demand: it is
+  /// a distinct-count over ids the catalog already carries.
+  int cardCountFor(CollectorLevel level) {
+    switch (level) {
+      case CollectorLevel.pro:
+        return _catalog.releases.length;
+      case CollectorLevel.beginner:
+        return _catalog.releases.map((r) => r.characterId).toSet().length;
+      case CollectorLevel.enthusiast:
+        return _catalog.releases.map((r) => r.variantId).toSet().length;
+    }
+  }
+
   Future<void> setNote(String id, String note) async {
     await _store.setNote(id, note);
     notifyListeners();
@@ -141,27 +189,31 @@ class AppState extends ChangeNotifier {
         .where((t) => t.isNotEmpty)
         .toList();
 
-    _results = _catalog.releases.where((r) {
-      if (_collectionType != null && r.collectionType != _collectionType) {
+    _results = _entries.where((e) {
+      // A group matches a facet when ANY of its members does, so filtering by
+      // "Color Changers" at Beginner level still surfaces the characters that
+      // have one rather than emptying the list.
+      if (_collectionType != null &&
+          !e.members.any((r) => r.collectionType == _collectionType)) {
         return false;
       }
-      if (_year != null && r.year != _year) return false;
+      if (_year != null && !e.members.any((r) => r.year == _year)) return false;
       switch (_ownership) {
         case OwnershipFilter.owned:
-          if (!_store.isOwned(r.id)) return false;
+          if (!e.members.any((r) => _store.isOwned(r.id))) return false;
           break;
         case OwnershipFilter.wishlist:
-          if (!_store.isWishlisted(r.id)) return false;
+          if (!e.members.any((r) => _store.isWishlisted(r.id))) return false;
           break;
         case OwnershipFilter.missing:
-          if (_store.isOwned(r.id)) return false;
+          if (e.members.every((r) => _store.isOwned(r.id))) return false;
           break;
         case OwnershipFilter.all:
           break;
       }
-      // searchKey is precomputed lowercase at load time.
+      // searchKey is the union of the members', precomputed at group time.
       for (final t in tokens) {
-        if (!r.searchKey.contains(t)) return false;
+        if (!e.searchKey.contains(t)) return false;
       }
       return true;
     }).toList(growable: false);

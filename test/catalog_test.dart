@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:disney_cars_diecast_collector/models/release.dart';
+import 'package:disney_cars_diecast_collector/models/catalog_entry.dart';
+import 'package:disney_cars_diecast_collector/models/collector_level.dart';
 import 'package:disney_cars_diecast_collector/data/catalog_repository.dart';
 
 /// Guards the invariants that the old catalog violated.
@@ -74,6 +76,52 @@ void main() {
   test('most releases have a verified toy photo', () {
     final withPhoto = releases.where((r) => r.hasPhoto).length;
     expect(withPhoto / releases.length, greaterThan(0.9));
+  });
+
+  test('every release carries both grouping keys', () {
+    expect(releases.where((r) => r.characterId < 0), isEmpty);
+    expect(releases.where((r) => r.variantId < 0), isEmpty);
+  });
+
+  test('levels collapse the list progressively', () {
+    final pro = CatalogEntry.group(releases, CollectorLevel.pro);
+    final enthusiast = CatalogEntry.group(releases, CollectorLevel.enthusiast);
+    final beginner = CatalogEntry.group(releases, CollectorLevel.beginner);
+
+    expect(pro.length, releases.length);
+    expect(enthusiast.length, lessThan(pro.length));
+    expect(beginner.length, lessThan(enthusiast.length));
+  });
+
+  test('grouping never loses or duplicates a release', () {
+    for (final level in CollectorLevel.values) {
+      final entries = CatalogEntry.group(releases, level);
+      final ids = <String>{};
+      for (final e in entries) {
+        for (final r in e.members) {
+          expect(ids.add(r.id), isTrue,
+              reason: '\${r.id} appears in two groups at \$level');
+        }
+      }
+      expect(ids.length, releases.length, reason: 'lost releases at \$level');
+    }
+  });
+
+  test('a grouped card can be found by any member', () {
+    final beginner = CatalogEntry.group(releases, CollectorLevel.beginner);
+    final grouped = beginner.firstWhere((e) => e.count > 3);
+    for (final r in grouped.members) {
+      expect(grouped.searchKey.contains(r.nameEn.toLowerCase().split(' ').first),
+          isTrue);
+    }
+  });
+
+  test('a group is fronted by a release that has a photo', () {
+    final beginner = CatalogEntry.group(releases, CollectorLevel.beginner);
+    final withPhotoSomewhere =
+        beginner.where((e) => e.members.any((r) => r.hasPhoto));
+    expect(withPhotoSomewhere.where((e) => !e.representative.hasPhoto), isEmpty,
+        reason: 'a group with any photographed member must show that photo');
   });
 
   test('blind bag codes parse', () {

@@ -48,10 +48,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       // Keeps a screen of cells alive either side for smooth flings.
                       cacheExtent: 600,
                       itemBuilder: (_, i) {
-                        final r = results[i];
+                        final e = results[i];
                         return ReleaseCard(
-                          release: r,
-                          onTap: () => showReleaseDetail(context, r),
+                          entry: e,
+                          onTap: () => showReleaseDetail(context, e),
                         );
                       },
                     ),

@@ -44,6 +44,10 @@ salta.
 **3b · `fetch_web_photos.py`** — Busca en la web lo que la wiki no cubre.
 Prefiere marketplaces de coleccionistas y marca **todo** como `needsReview`.
 
+**4a · `derive_tiers.py`** — Calcula las llaves de agrupación de los tres
+niveles (personaje y variante). Es librería de la etapa 4; ejecutarlo suelto
+imprime cuántas tarjetas da cada nivel.
+
 **4 · `build_catalog.py`** — Emite `catalog.json` (arranque) y `details.json`
 (bajo demanda), internando las cadenas repetidas.
 

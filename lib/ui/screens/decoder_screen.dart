@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/app_state.dart';
+import '../../models/catalog_entry.dart';
 import '../../models/release.dart';
 import 'release_detail_sheet.dart';
 
@@ -169,7 +170,12 @@ class _DecoderScreenState extends State<DecoderScreen> {
                   fontSize: 12, color: Colors.white.withValues(alpha: 0.55)),
             ),
             trailing: const Icon(Icons.chevron_right, size: 20),
-            onTap: () => showReleaseDetail(context, r),
+            // The decoder always names one exact bag, so it opens that single
+            // release rather than whatever group the level would fold it into.
+            onTap: () => showReleaseDetail(
+              context,
+              CatalogEntry(representative: r, members: [r]),
+            ),
           ),
         );
       },

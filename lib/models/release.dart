@@ -16,6 +16,14 @@ class Release {
   final String castingName;
   final String blindBagCode;
 
+  /// Index into the catalog's character table. Every release of the same
+  /// character shares it, whatever the deco, line or year.
+  final int characterId;
+
+  /// Group id for a distinct product: character + deco + line, ignoring year
+  /// and packaging re-releases.
+  final int variantId;
+
   /// Filename inside `assets/photos/`, or null when no verified toy
   /// photograph exists for this release yet.
   final String? photo;
@@ -37,6 +45,8 @@ class Release {
     required this.castingName,
     required this.blindBagCode,
     required this.photo,
+    required this.characterId,
+    required this.variantId,
   }) : searchKey = [
           nameEn,
           nameEs,
@@ -69,6 +79,8 @@ class Release {
       castingName: l.casting(r['k'] as int? ?? -1),
       blindBagCode: (r['b'] as String?) ?? '',
       photo: l.photo(r['p'] as int? ?? -1),
+      characterId: r['ch'] as int? ?? -1,
+      variantId: r['vr'] as int? ?? -1,
     );
   }
 }
@@ -80,6 +92,7 @@ class CatalogLookups {
   final List<String> rarities;
   final List<String> castings;
   final List<String> photos;
+  final List<String> characters;
 
   const CatalogLookups({
     required this.collectionTypes,
@@ -87,6 +100,7 @@ class CatalogLookups {
     required this.rarities,
     required this.castings,
     required this.photos,
+    required this.characters,
   });
 
   static String _at(List<String> table, int i) =>
@@ -97,6 +111,7 @@ class CatalogLookups {
   String rarity(int i) => _at(rarities, i);
   String casting(int i) => _at(castings, i);
   String? photo(int i) => (i < 0 || i >= photos.length) ? null : photos[i];
+  String character(int i) => _at(characters, i);
 
   factory CatalogLookups.fromJson(Map<String, dynamic> j) {
     List<String> list(String k) =>
@@ -107,6 +122,7 @@ class CatalogLookups {
       rarities: list('rarity'),
       castings: list('casting'),
       photos: list('photo'),
+      characters: list('character'),
     );
   }
 }

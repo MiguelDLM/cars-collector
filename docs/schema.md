@@ -35,6 +35,7 @@ Tres problemas lo hacían pesado y frágil:
     "movie":          ["Cars (2006)", ...],
     "rarity":         ["Standard", "Chase", "Exclusive"],
     "casting":        ["Mattel 1:55 Fiat 500 Mold", ...],
+    "character":      ["Lightning McQueen", "Mater", ...],
     "photo":          ["luigi.webp", ...]
   },
   "releases": [
@@ -49,7 +50,9 @@ Tres problemas lo hacían pesado y frágil:
       "r": 0,                  // índice en lookups.rarity
       "k": 42,                 // índice en lookups.casting
       "p": 317,                // índice en lookups.photo; -1 = sin foto
-      "b": "V12A/30"           // código de bolsa sorpresa
+      "b": "V12A/30",          // código de bolsa sorpresa
+      "ch": 214,               // índice en lookups.character (nivel Principiante)
+      "vr": 877                // id de grupo de variante (nivel Entusiasta)
     }
   ]
 }
@@ -72,5 +75,7 @@ Vive en el dispositivo (`SharedPreferences`), **nunca** en el catálogo:
 | `owned_ids` | ids marcados como "la tengo" |
 | `wishlist_ids` | ids deseados |
 | `release_notes` | notas por id |
+| `collector_level` | `beginner` / `enthusiast` / `pro` |
+| `language` | `es` / `en` |
 
 Esto significa que actualizar el catálogo no borra la colección del usuario.

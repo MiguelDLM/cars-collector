@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/app_state.dart';
+import '../../models/catalog_entry.dart';
 import '../../models/release.dart';
 import '../theme/app_theme.dart';
 
 /// Detail as a draggable bottom sheet rather than a pushed route: it keeps the
 /// grid visible behind, and swiping it away is a one-thumb gesture where
 /// reaching a back button at the top of a tall phone is not.
-Future<void> showReleaseDetail(BuildContext context, Release release) {
+Future<void> showReleaseDetail(BuildContext context, CatalogEntry entry) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppTheme.surfaceRaised,
@@ -18,14 +19,16 @@ Future<void> showReleaseDetail(BuildContext context, Release release) {
     ),
     builder: (_) => ChangeNotifierProvider<AppState>.value(
       value: context.read<AppState>(),
-      child: _ReleaseDetailSheet(release: release),
+      child: _ReleaseDetailSheet(entry: entry),
     ),
   );
 }
 
 class _ReleaseDetailSheet extends StatelessWidget {
-  final Release release;
-  const _ReleaseDetailSheet({required this.release});
+  final CatalogEntry entry;
+  const _ReleaseDetailSheet({required this.entry});
+
+  Release get release => entry.representative;
 
   @override
   Widget build(BuildContext context) {
@@ -165,8 +168,147 @@ class _ReleaseDetailSheet extends StatelessWidget {
             },
           ),
           const SizedBox(height: 22),
+          if (entry.isGroup) _GroupMembers(entry: entry),
+          const SizedBox(height: 22),
           _SameCasting(release: release),
         ],
+      ),
+    );
+  }
+}
+
+/// The releases this card folded together, each tickable on its own.
+///
+/// This is what keeps the levels honest: Beginner collapses the browse list but
+/// never removes a release from the app, so a collector can still record that
+/// they own the Dinoco deco specifically.
+class _GroupMembers extends StatelessWidget {
+  final CatalogEntry entry;
+  const _GroupMembers({required this.entry});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final es = state.isEs;
+    final owned = state.ownedIn(entry);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              es ? 'Versiones' : 'Versions',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '$owned / ${entry.count}',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: owned == entry.count
+                    ? Colors.green.shade400
+                    : Colors.white.withValues(alpha: 0.55),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          es
+              ? 'Marca las que tengas. Cambia de nivel en Perfil para verlas por separado en el catálogo.'
+              : 'Tick the ones you own. Change level in Profile to browse them separately.',
+          style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              color: Colors.white.withValues(alpha: 0.45)),
+        ),
+        const SizedBox(height: 10),
+        for (final r in entry.members)
+          _MemberRow(release: r, isOwned: state.isOwned(r.id)),
+      ],
+    );
+  }
+}
+
+class _MemberRow extends StatelessWidget {
+  final Release release;
+  final bool isOwned;
+  const _MemberRow({required this.release, required this.isOwned});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.read<AppState>();
+    final accent = AppTheme.forCollection(release.collectionType);
+
+    return InkWell(
+      onTap: () => state.toggleOwned(release.id),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 46,
+              height: 38,
+              child: release.hasPhoto
+                  ? Image.asset(release.assetPath,
+                      fit: BoxFit.contain, cacheWidth: 110)
+                  : Icon(Icons.directions_car,
+                      color: Colors.white.withValues(alpha: 0.2), size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    release.name(state.lang),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Text(
+                        '${release.year}',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: accent),
+                      ),
+                      if (release.code.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            release.code,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.45),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              isOwned ? Icons.check_circle : Icons.circle_outlined,
+              size: 22,
+              color: isOwned
+                  ? Colors.green.shade500
+                  : Colors.white.withValues(alpha: 0.25),
+            ),
+          ],
+        ),
       ),
     );
   }

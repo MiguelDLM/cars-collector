@@ -44,6 +44,10 @@ tools/fetch*.log
 tools/review/
 tools/review_photos.html
 
+# Python
+__pycache__/
+*.pyc
+
 # OS
 .DS_Store
 Thumbs.db

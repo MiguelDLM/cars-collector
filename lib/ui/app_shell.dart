@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/decoder_screen.dart';
-import 'screens/stats_screen.dart';
+import 'screens/level_setup_screen.dart';
+import 'screens/profile_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/release_card.dart';
 import 'screens/release_detail_sheet.dart';
@@ -28,7 +29,7 @@ class _AppShellState extends State<AppShell> {
     CatalogScreen(),
     DecoderScreen(),
     _OwnedTab(),
-    StatsScreen(),
+    ProfileScreen(),
   ];
 
   @override
@@ -41,6 +42,9 @@ class _AppShellState extends State<AppShell> {
         body: Center(child: CircularProgressIndicator(color: AppTheme.racingRed)),
       );
     }
+
+    // Shown until a level has been stored; picking one is what dismisses it.
+    if (!state.levelChosen) return const LevelSetupScreen();
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _screens),
@@ -64,9 +68,9 @@ class _AppShellState extends State<AppShell> {
             label: es ? 'Mi colección' : 'Mine',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.insights_outlined),
-            selectedIcon: const Icon(Icons.insights),
-            label: es ? 'Progreso' : 'Progress',
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: es ? 'Perfil' : 'Profile',
           ),
         ],
       ),
@@ -87,7 +91,8 @@ class _OwnedTabState extends State<_OwnedTab> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final es = state.isEs;
-    final owned = state.all.where((r) => state.isOwned(r.id)).toList();
+    final owned =
+        state.entries.where((e) => state.ownedIn(e) > 0).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -141,7 +146,8 @@ class _OwnedGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final owned = state.all.where((r) => state.isOwned(r.id)).toList();
+    final owned =
+        state.entries.where((e) => state.ownedIn(e) > 0).toList();
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -152,7 +158,7 @@ class _OwnedGrid extends StatelessWidget {
       ),
       itemCount: owned.length,
       itemBuilder: (context, i) => ReleaseCard(
-        release: owned[i],
+        entry: owned[i],
         onTap: () => showReleaseDetail(context, owned[i]),
       ),
     );
