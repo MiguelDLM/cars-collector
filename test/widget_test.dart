@@ -6,6 +6,8 @@ import 'package:disney_cars_diecast_collector/data/app_state.dart';
 import 'package:disney_cars_diecast_collector/ui/app_shell.dart';
 import 'package:disney_cars_diecast_collector/ui/theme/app_theme.dart';
 import 'package:disney_cars_diecast_collector/models/collector_level.dart';
+import 'package:disney_cars_diecast_collector/data/app_info.dart';
+import 'package:disney_cars_diecast_collector/ui/screens/profile_screen.dart';
 
 void main() {
   testWidgets('first run asks for a collector level before the catalog',
@@ -72,6 +74,51 @@ void main() {
     expect(find.text('Decoder'), findsOneWidget);
     expect(find.text('Mi colección'), findsOneWidget);
     expect(find.text('Perfil'), findsOneWidget);
+  });
+
+  testWidgets('the profile counts in the unit its level browses in',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'collector_level': 'beginner'});
+    final state = AppState();
+    await tester.runAsync(() => state.init());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
+      ),
+    );
+    await tester.pump();
+
+    // The headline says "de N personajes", and N is the browse list -- not
+    // the 2,724 raw releases behind it.
+    expect(find.text('de ${state.levelTotalCount} personajes'), findsOneWidget);
+    expect(state.levelTotalCount, lessThan(state.bundledCount));
+
+    await tester.runAsync(() => state.setLevel(CollectorLevel.pro));
+    await tester.pump();
+    expect(find.text('de ${state.bundledCount} lanzamientos'), findsOneWidget);
+  });
+
+  testWidgets('the profile foot names the app', (tester) async {
+    SharedPreferences.setMockInitialValues({'collector_level': 'pro'});
+    final state = AppState();
+    await tester.runAsync(() => state.init());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: state,
+        child: MaterialApp(theme: AppTheme.dark, home: const ProfileScreen()),
+      ),
+    );
+    await tester.pump();
+
+    // Scroll to the bottom, where the colophon lives.
+    await tester.drag(find.byType(ListView), const Offset(0, -4000));
+    await tester.pump();
+
+    expect(find.text(AppInfo.displayName), findsOneWidget);
+    expect(AppInfo.displayName, 'Cars collector');
   });
 
   testWidgets('search narrows the catalog', (tester) async {

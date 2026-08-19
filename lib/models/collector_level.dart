@@ -40,6 +40,24 @@ enum CollectorLevel {
             : 'Everything, including year and packaging variants.',
       };
 
+  /// What one card counts as at this level.
+  ///
+  /// The profile reports progress in the same unit the catalog browses in, so
+  /// "312 de 625" is a claim about the list the collector is actually looking
+  /// at. Reporting raw releases there instead made the number jump every time
+  /// the level changed, against a total that had not moved.
+  String unitFor(String lang, {bool plural = true}) => switch (this) {
+        CollectorLevel.beginner => lang == 'es'
+            ? (plural ? 'personajes' : 'personaje')
+            : (plural ? 'characters' : 'character'),
+        CollectorLevel.enthusiast => lang == 'es'
+            ? (plural ? 'versiones' : 'versión')
+            : (plural ? 'versions' : 'version'),
+        CollectorLevel.pro => lang == 'es'
+            ? (plural ? 'lanzamientos' : 'lanzamiento')
+            : (plural ? 'releases' : 'release'),
+      };
+
   /// What the level folds away, phrased as what stays visible on the card.
   String detailFor(String lang) => switch (this) {
         CollectorLevel.beginner => lang == 'es'
