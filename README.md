@@ -22,6 +22,22 @@ flutter pub get
 flutter run
 ```
 
+### Primero: traer las fotos
+
+Las ~990 fotografías de los die-cast **no están versionadas** (26 MB de
+fotografía de producto de terceros, reproducible desde la tubería). La app
+compila y corre sin ellas — las tarjetas muestran un marcador de "sin foto" —
+pero para verlas:
+
+```bash
+python3 tools/fetch_wiki_index.py   # índice de la wiki (~14 MB, una vez)
+python3 tools/fetch_photos.py       # descarga y convierte a WebP
+python3 tools/fetch_web_photos.py   # lo que la wiki no cubre (opcional)
+```
+
+Tarda unos 20 minutos por el límite de velocidad con la wiki. Es reanudable:
+si vuelves a correrlo, salta lo que ya está descargado.
+
 ## Correr la web
 
 ```bash

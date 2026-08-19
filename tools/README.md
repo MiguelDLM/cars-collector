@@ -50,6 +50,11 @@ Prefiere marketplaces de coleccionistas y marca **todo** como `needsReview`.
 **6 · `build_review_sheet.py`** — Genera `tools/review_photos.html`: ábrelo en
 el navegador para aprobar o rechazar visualmente lo no verificado.
 
+## Las fotos no están versionadas
+
+`assets/photos/` (26 MB) se excluye del repo a propósito. Las etapas 0, 3 y 3b
+lo repueblan. Ambas descargas son reanudables: saltan lo que ya existe en disco.
+
 ## Para servir la web localmente
 
 ```bash

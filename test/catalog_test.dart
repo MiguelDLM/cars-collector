@@ -33,13 +33,23 @@ void main() {
         reason: 'the old catalog had 680 records duplicated this way');
   });
 
+  // assets/photos/ is not kept in version control, so on a fresh clone this
+  // has nothing to check until `tools/fetch_photos.py` has been run.
+  final photosFetched = Directory('assets/photos')
+      .listSync()
+      .whereType<File>()
+      .any((f) => f.path.endsWith('.webp'));
+
   test('every referenced photo file exists on disk', () {
     final missing = releases
         .where((r) => r.hasPhoto && !File(r.assetPath).existsSync())
         .map((r) => r.assetPath)
         .toList();
     expect(missing, isEmpty);
-  });
+  },
+      skip: photosFetched
+          ? null
+          : 'photos not fetched -- run `python3 tools/fetch_photos.py`');
 
   test('no single photo is shared by an implausible number of releases', () {
     final counts = <String, int>{};

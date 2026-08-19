@@ -58,6 +58,13 @@ kill -USR1 $(cat /tmp/flutter_run.pid)   # hot reload
 kill -USR2 $(cat /tmp/flutter_run.pid)   # hot restart
 ```
 
+## Fotos
+
+`assets/photos/` está fuera del control de versiones. Después de clonar corre
+`tools/fetch_wiki_index.py` y `tools/fetch_photos.py` para poblarlo. Mientras
+tanto la app funciona; las tarjetas muestran el marcador de "sin foto", y la
+prueba `every referenced photo file exists on disk` se salta sola.
+
 ## Notas del proyecto
 
 - `applicationId`: `com.migueldlm.disney_cars_diecast_collector`

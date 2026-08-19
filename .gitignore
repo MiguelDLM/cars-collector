@@ -27,6 +27,14 @@ ios/Flutter/flutter_export_environment.sh
 # database, images and one-off scripts. Useful locally, not worth versioning.
 .backup_*/
 
+# The 990 toy photographs (26 MB). Deliberately not versioned: they are
+# third-party product photography pulled from a fan wiki and web search, and
+# they are reproducible from the pipeline. Run tools/fetch_wiki_index.py then
+# tools/fetch_photos.py after cloning. The app builds and runs without them --
+# cards fall back to a "no photo" placeholder.
+assets/photos/*
+!assets/photos/.gitkeep
+
 # Pipeline intermediates: regenerate with the tools/ stages rather than
 # committing them. wiki_image_index.json alone is a 14 MB scrape of the
 # wiki's 36k-file image listing.
