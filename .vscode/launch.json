@@ -6,7 +6,7 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "deviceId": "android",
+      "deviceId": "R5CX33LMKED",
       "flutterMode": "debug"
     },
     {
@@ -14,7 +14,7 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "deviceId": "android",
+      "deviceId": "R5CX33LMKED",
       "flutterMode": "profile",
       "//": "Use this to measure grid scrolling; debug mode is too slow to judge frame times."
     },
@@ -23,7 +23,7 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "deviceId": "android",
+      "deviceId": "R5CX33LMKED",
       "flutterMode": "release"
     },
     {
