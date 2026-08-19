@@ -26,7 +26,11 @@ LINE_MARKERS = {
     'mini': re.compile(r'mini racers?|mini racer', re.I),
     'glow': re.compile(r'glow racers?|glow in the dark|\bglow\b|neon racers?', re.I),
     'changer': re.compile(r'color changers?|colour changers?|color changer', re.I),
-    'lights': re.compile(r'lights? (and |& |n )?sounds?|lights and sounds', re.I),
+    # Lights & Sounds ships under the Glow Racers collection in this data but is
+    # a different product -- a car with LEDs, not translucent plastic -- so it gets
+    # its own tag and will not borrow a Glow Racer photo.
+    'lights': re.compile(
+        r'lights? (and |& |n )?sounds?|lights and sounds|luces y sonido', re.I),
     'rescue': re.compile(r'race (and |& )?rescue', re.I),
 }
 

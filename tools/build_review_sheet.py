@@ -30,7 +30,7 @@ def main():
             continue
         cards.append((
             rec['nameEn'], rec['collectionType'],
-            f"../assets/photos/{info['file']}",
+            f"review/{info['file']}",
             info.get('source', ''), 'web'))
 
     for rid, cands in photos['review'].items():

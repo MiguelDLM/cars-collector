@@ -1,0 +1,14 @@
+# Web-sourced photos approved for use, one filename per line.
+#
+# Photos found by web search are NOT shown by default. Image search for these
+# products returns retail listings, and a retail listing photographs the
+# package: an audit of all 133 web-sourced files found the large majority were
+# carded blisters, multi-packs, playsets or transporters rather than the loose
+# toy, and several showed a different product entirely.
+#
+# To approve one: open tools/review_photos.html, find a photo that really shows
+# the single loose toy for that release, and add its filename here. Then re-run
+#   python3 tools/build_catalog.py
+#
+# Example:
+#   web_leak_less_hauler_mainline_1_55.webp

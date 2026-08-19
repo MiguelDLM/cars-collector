@@ -15,7 +15,7 @@ Three changes drive the size reduction:
     and packaging codes that only the detail sheet reads ship separately in
     `details.json` and are fetched on demand.
 """
-import json, collections
+import json, collections, shutil
 from pathlib import Path
 
 from derive_tiers import derive
@@ -52,9 +52,30 @@ def main():
 
     name_to_file = files['mapping']
     assigned = photos['assigned']
-    # Web-sourced photos are unverified by construction, so they are tracked
-    # separately and surfaced in the review sheet.
-    web_files = {rid: info['file'] for rid, info in web['found'].items()}
+
+    # Web-sourced photos are opt-in. Image search for these products returns
+    # retail listings, and a retail listing photographs the package -- an audit
+    # of all 133 found mostly carded blisters, multi-packs and playsets rather
+    # than the loose toy. Showing a release with no photo is better than showing
+    # it with the wrong one, so only filenames a human approved in
+    # verified_web_photos.txt are used.
+    approved = set()
+    allowlist = ROOT / 'tools' / 'verified_web_photos.txt'
+    if allowlist.exists():
+        approved = {line.strip() for line in allowlist.read_text().splitlines()
+                    if line.strip() and not line.startswith('#')}
+    web_files = {rid: info['file'] for rid, info in web['found'].items()
+                 if info['file'] in approved}
+    skipped_web = len(web['found']) - len(web_files)
+
+    # Approved photos are copied out of the staging folder into the bundle.
+    staging = ROOT / 'tools' / 'review'
+    photos_dir = ROOT / 'assets' / 'photos'
+    for filename in set(web_files.values()):
+        source = staging / filename
+        if source.exists():
+            photos_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, photos_dir / filename)
 
     # Grouping keys for the three collector levels. See derive_tiers.py.
     characters, variants, character_names = derive(releases)
@@ -137,7 +158,9 @@ def main():
     print(f'  nivel Principiante : {len(character_names)} tarjetas')
     print(f'with a toy photo    : {with_photo}  ({with_photo/len(index_rows)*100:.1f}%)')
     print(f'  from the die-cast wiki (verified) : {with_photo - from_web}')
-    print(f'  from web search (needs review)    : {from_web}')
+    print(f'  from web search (approved by hand): {from_web}')
+    print(f'  web photos held back for review   : {skipped_web}'
+          '  (see tools/verified_web_photos.txt)')
     print(f'distinct photos     : {len(photo_pool.items)}  (was 121 shared images)')
     print()
     print(f'old cars_database.json : {old/1024:8.1f} KB')

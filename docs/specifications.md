@@ -17,8 +17,7 @@ anterior listaba `wiki-render` como una fuente válida y apuntaba a
 1. **`dpcarswiki.com`** — la wiki de die-casts. Aloja ~2,900 fotografías de las
    piezas físicas, nombradas por personaje + variante + fábrica
    (`Dinoco_Lightning_McQueen_diecast_main.png`). Es la fuente primaria.
-2. **Búsqueda web** (marketplaces de coleccionistas y listados de tienda) para
-   lo que la wiki no cubre. Consulta: `"<nombre> Mattel Disney Pixar Cars die-cast"`.
+2. **Búsqueda web**, pero **desactivada por defecto**. Ver abajo.
 
 ### La línea es parte de la identidad
 
@@ -55,8 +54,22 @@ produjo los errores del catálogo anterior, donde
 `color_changer_mcqueen.png` era una foto del Sheriff y `francesco.png` una de
 McQueen. Un registro sin foto es mejor que uno con la foto equivocada.
 
-Todo lo que viene de búsqueda web se marca `needsReview` sin excepción, porque
-no hay convención de nombres que lo respalde.
+### La búsqueda web es opt-in
+
+La búsqueda de imágenes para estos productos devuelve **listados de tienda**, y
+un listado de tienda fotografía el **empaque**. Una auditoría visual de los 133
+resultados encontró que la gran mayoría eran blísters, multipacks, playsets o
+transportadores en vez del juguete suelto, y varios mostraban otro producto
+distinto (un "Race & Rescue Doc Hudson" resultó ser un multipack con otros
+autos; un "Race & Rescue Jackson Storm", un mainline encartonado).
+
+Por eso esas fotos ya **no llegan a la app**. Se descargan a `tools/review/`,
+fuera del bundle, y solo se copian a `assets/photos/` las que alguien apruebe a
+mano en `tools/verified_web_photos.txt` tras verlas en
+`tools/review_photos.html`.
+
+Cuesta cobertura — de 98.1% a 91.3% — y es el precio correcto: un lanzamiento
+sin foto es honesto, uno con la foto de otro producto no.
 
 ## 2. Prioridad móvil
 

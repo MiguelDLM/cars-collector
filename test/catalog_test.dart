@@ -153,6 +153,28 @@ void main() {
     expect(shared, isEmpty);
   });
 
+  test('no unverified web-sourced photo reaches the app', () {
+    // Image search for these products returns retail listings, and a retail
+    // listing photographs the package. An audit of all 133 results found mostly
+    // carded blisters, multi-packs and playsets rather than the loose toy, so
+    // they ship only once listed by hand in tools/verified_web_photos.txt.
+    final unapproved = releases
+        .where((r) => r.hasPhoto && r.photo!.startsWith('web_'))
+        .map((r) => '${r.nameEn} -> ${r.photo}')
+        .toList();
+    final approved = File('tools/verified_web_photos.txt').existsSync()
+        ? File('tools/verified_web_photos.txt')
+            .readAsLinesSync()
+            .map((l) => l.trim())
+            .where((l) => l.isNotEmpty && !l.startsWith('#'))
+            .toSet()
+        : <String>{};
+    for (final entry in unapproved) {
+      final file = entry.split(' -> ').last;
+      expect(approved.contains(file), isTrue, reason: entry);
+    }
+  });
+
   test('every release carries both grouping keys', () {
     expect(releases.where((r) => r.characterId < 0), isEmpty);
     expect(releases.where((r) => r.variantId < 0), isEmpty);

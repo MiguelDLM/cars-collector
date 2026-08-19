@@ -46,8 +46,11 @@ no puede usar la foto del 1:55. Lo ambiguo va a la cola de revisión.
 con la wiki (0.15 s entre peticiones) y reanudable: si el archivo ya existe, lo
 salta.
 
-**3b · `fetch_web_photos.py`** — Busca en la web lo que la wiki no cubre.
-Prefiere marketplaces de coleccionistas y marca **todo** como `needsReview`.
+**3b · `fetch_web_photos.py`** — Busca en la web lo que la wiki no cubre, pero
+descarga a `tools/review/`, **fuera del bundle de la app**. Espera baja tasa de
+acierto: la búsqueda devuelve listados de tienda, que fotografían el empaque.
+Nada de aquí se muestra hasta que alguien lo apruebe en
+`tools/verified_web_photos.txt`.
 
 **4a · `derive_tiers.py`** — Calcula las llaves de agrupación de los tres
 niveles (personaje y variante). Es librería de la etapa 4; ejecutarlo suelto

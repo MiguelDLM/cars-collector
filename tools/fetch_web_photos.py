@@ -7,16 +7,24 @@ prefers results from collector marketplaces and retail listings, which show the
 physical toy rather than a movie still.
 
 These results are NOT verified by a naming convention the way the wiki ones are,
-so every photo sourced here is written to a review queue and marked
-`needsReview` rather than being trusted automatically.
+so they land in tools/review/ and are shown by the app only once a human lists
+them in verified_web_photos.txt.
+
+Expect a low hit rate. Image search for these products returns retail listings,
+and a retail listing photographs the package: an audit of 133 results found the
+large majority were carded blisters, multi-packs, playsets or transporters
+rather than the loose toy.
 """
 import json, re, time, io, urllib.request, urllib.parse
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / 'assets' / 'photos'
-REVIEW = ROOT / 'tools' / 'review'
+# Web-sourced photos land in a staging folder, NOT in the app's asset bundle:
+# they are unverified, and an unverified photo must not be shippable by
+# accident. build_catalog.py copies across only the ones listed in
+# verified_web_photos.txt.
+OUT = ROOT / 'tools' / 'review'
 
 BROWSER = {
     'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
@@ -89,7 +97,6 @@ def main():
     photos = json.loads((ROOT / 'tools' / 'stage2_photos.json').read_text())
     missing = photos['missing']
     OUT.mkdir(parents=True, exist_ok=True)
-    REVIEW.mkdir(parents=True, exist_ok=True)
 
     # The line has to reach both the query and the filename. Searching a plain
     # "Sheriff Mattel die-cast" for a Glow Racers gap returns the mainline car,
@@ -145,7 +152,9 @@ def main():
     (ROOT / 'tools' / 'stage3b_web_photos.json').write_text(
         json.dumps({'found': found, 'failed': failed}, ensure_ascii=False))
     print(f'\nweb-sourced {len(found)} photos, {len(failed)} still without one')
-    print('all marked needsReview -- verify before trusting')
+    print('none of these reach the app until listed in '
+          'tools/verified_web_photos.txt')
+    print('review them with: python3 tools/build_review_sheet.py')
 
 
 if __name__ == '__main__':
