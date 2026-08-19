@@ -45,6 +45,17 @@ class Pool:
 
 def main():
     releases = json.loads((ROOT / 'tools' / 'stage1_clean.json').read_text())
+
+    # Corrections made in the app and brought back by import_contribution.py:
+    # cars the scrape never had, and photographs somebody verified against the
+    # physical toy. Both are merged before any grouping happens, so a
+    # contributed car reaches the collector levels like every other record.
+    contributed = {'releases': [], 'photos': {}}
+    contributed_path = ROOT / 'tools' / 'source' / 'contributed.json'
+    if contributed_path.exists():
+        contributed = json.loads(contributed_path.read_text())
+        known = {r['id'] for r in releases}
+        releases += [r for r in contributed['releases'] if r['id'] not in known]
     photos = json.loads((ROOT / 'tools' / 'stage2_photos.json').read_text())
     files = json.loads((ROOT / 'tools' / 'stage3_photo_files.json').read_text())
     web_path = ROOT / 'tools' / 'stage3b_web_photos.json'
@@ -95,6 +106,10 @@ def main():
         photo_file = name_to_file.get(photo_name) if photo_name else None
         if photo_file is None:
             photo_file = web_files.get(rid)
+        # A contributed photo outranks both. The wiki match is a name
+        # comparison and the web fallback is a search heuristic; a contributed
+        # one is a person who held the toy and looked at it.
+        photo_file = contributed['photos'].get(rid, photo_file)
         if photo_file:
             with_photo += 1
 
