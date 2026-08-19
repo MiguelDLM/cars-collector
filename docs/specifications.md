@@ -93,7 +93,43 @@ Los Mini Racers vienen en bolsas opacas; el sello troquelado en la orilla
 (`U45A/12`) es la única forma de saber qué trae antes de abrirla. La pantalla
 abre el teclado al entrar, porque se usa de pie en el pasillo de una tienda.
 
-## 5. Mantenimiento
+## 5. Duplicados
+
+El scrape original registró muchos productos **dos veces**, con ids y nombres
+distintos: `mini_2022_15` / `mcqueen_mini_cave`, "Cave Lightning McQueen" /
+"Lightning McQueen (Cave Lightning McQueen)". La primera pasada de limpieza
+compara nombres exactos y no los ve.
+
+Lo que sí los identifica es el **código de Mattel**: mismo personaje, mismo año,
+misma línea y mismo SKU es un solo producto. Eso quita 739 registros.
+
+### Los dos guardias
+
+**1. El código debe tener forma de SKU real.** Hay dos familias en uso:
+`DXV29`, `HHD30`, `GCB96-JA11` y la antigua `V2803`, `L4152`, `Y0515`. Códigos
+como `CC` o los inventados `HMD-MCQUEEN` no cuentan — si contaran, `CC`
+fusionaría cuatro McQueens de Color Changers genuinamente distintos.
+
+**2. Los nombres deben anidarse.** Un código de paquete puede cubrir varias
+figuras: **Uncle Topolino's Band** trae banjo, tuba, tambor y acordeón bajo
+`Y0515`. Esos nombres no se contienen entre sí, así que sobreviven como cuatro
+registros. La etiqueta de línea (`(Mainline 1:55)`) se ignora en la comparación,
+porque la línea ya está en la llave: sin eso, "Lightning McQueen (Mainline
+1:55)" parecería distinto de "Lightning McQueen (Classic Rust-eze #95)" bajo un
+mismo SKU.
+
+Lo que **no** se fusiona son productos con SKUs distintos aunque los nombres se
+aniden: `DJ` [P7058] y `DJ with Metallic Finish` [R6514] son dos juguetes.
+
+### Códigos inventados
+
+Los scrapers `_auto` rellenaron el SKU faltante pegando el nombre del personaje
+a un prefijo (`HMD-MCQUEEN`, `CKD-CRUZ-PKG`). Un código real de Mattel nunca
+deletrea quién es el auto. Donde existe el hermano con SKU real, el inventado se
+borra; donde no, el registro se conserva y solo se limpia el código — mostrar un
+SKU falso es peor que no mostrar ninguno.
+
+## 6. Mantenimiento
 
 El catálogo se reconstruye con una tubería de etapas en `tools/`, no con
 scripts sueltos. Ver `tools/README.md`.

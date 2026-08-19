@@ -78,6 +78,64 @@ void main() {
     expect(withPhoto / releases.length, greaterThan(0.9));
   });
 
+  test('no two releases share a slot unless they are separate figures in a set',
+      () {
+    // Two scrapers recorded many of the same products under different ids and
+    // slightly different names ("Cave Lightning McQueen" vs "Lightning McQueen
+    // (Cave Lightning McQueen)"). A shared real SKU with the same character,
+    // year and line means one product -- EXCEPT when the code belongs to a set
+    // whose figures ship together, like Uncle Topolino's Band (banjo, tuba,
+    // drum, accordion under Y0515). Those names do not nest, and that is what
+    // tells them apart.
+    final realCode = RegExp(r'^[A-Z]{1,4}\d{2,5}([-/][A-Z0-9]+)?$');
+    final lineLabel = RegExp(
+        r'\(\s*(mainline\s*1:55|mini\s*racers?|color\s*changers?'
+        r'|glow\s*racers?|1:55( die-?cast)?|die-?cast)\s*\)',
+        caseSensitive: false);
+    const stop = {'the', 'of', 'with', 'and', 'a', 'an', 'de', 'la', 'el'};
+
+    Set<String> tokens(String name) => RegExp(r'[a-z0-9]+')
+        .allMatches(name.replaceAll(lineLabel, ' ').toLowerCase())
+        .map((m) => m.group(0)!)
+        .where((t) => !stop.contains(t))
+        .toSet();
+
+    final bySlot = <String, List<Release>>{};
+    for (final r in releases) {
+      final code = r.code.toUpperCase();
+      if (!realCode.hasMatch(code)) continue;
+      bySlot
+          .putIfAbsent(
+              '${r.characterId}|${r.year}|${r.collectionType}|$code', () => [])
+          .add(r);
+    }
+
+    final clashes = <String>[];
+    for (final entry in bySlot.entries) {
+      final group = entry.value;
+      for (var i = 0; i < group.length; i++) {
+        for (var j = i + 1; j < group.length; j++) {
+          final a = tokens(group[i].nameEn);
+          final b = tokens(group[j].nameEn);
+          if (a.containsAll(b) || b.containsAll(a)) {
+            clashes.add('${group[i].nameEn} == ${group[j].nameEn}');
+          }
+        }
+      }
+    }
+    expect(clashes, isEmpty);
+  });
+
+  test('no release carries an invented character-name code', () {
+    // "HMD-MCQUEEN" and friends were scraper inventions standing in for a
+    // missing SKU; a real Mattel code never spells out the character.
+    final fabricated = RegExp(r'^[A-Z]{2,4}-[A-Z]{3,}$');
+    expect(
+      releases.where((r) => fabricated.hasMatch(r.code.toUpperCase())),
+      isEmpty,
+    );
+  });
+
   test('every release carries both grouping keys', () {
     expect(releases.where((r) => r.characterId < 0), isEmpty);
     expect(releases.where((r) => r.variantId < 0), isEmpty);
@@ -100,10 +158,10 @@ void main() {
       for (final e in entries) {
         for (final r in e.members) {
           expect(ids.add(r.id), isTrue,
-              reason: '\${r.id} appears in two groups at \$level');
+              reason: '${r.id} appears in two groups at $level');
         }
       }
-      expect(ids.length, releases.length, reason: 'lost releases at \$level');
+      expect(ids.length, releases.length, reason: 'lost releases at $level');
     }
   });
 

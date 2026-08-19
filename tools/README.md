@@ -31,7 +31,10 @@ original, versionado para que la tubería sea reproducible desde un clon limpio)
 y colapsa cada grupo
 `(nombre, año, colección)` a un solo registro, quedándose con el que trae un
 código Mattel real en vez de uno inventado (`HMD78-GLW` gana sobre `HMD-FLO`).
-Deja rastro de todo lo que descartó en `stage1_dropped.json`.
+Luego hace dos pasadas más que la comparación por nombre no puede ver: fusiona
+registros que comparten personaje, año, línea y **código de Mattel** (739), y
+descarta los de código inventado que ensombrecen a uno real (10). Deja rastro de
+todo lo descartado en `stage1_dropped.json`, separado por motivo.
 
 **2 · `match_photos.py`** — Empareja cada lanzamiento con una fotografía del
 juguete en `dpcarswiki.com`. **Estricto a propósito**: solo asigna cuando los
