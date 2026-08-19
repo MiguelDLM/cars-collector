@@ -1,0 +1,41 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.iml
+.pub-cache/
+.pub/
+
+# Android
+android/.gradle/
+android/local.properties
+android/key.properties
+*.jks
+*.keystore
+
+# iOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+
+# Local safety net from the August 2026 rebuild -- 44 MB of the pre-rebuild
+# database, images and one-off scripts. Useful locally, not worth versioning.
+.backup_*/
+
+# Pipeline intermediates: regenerate with the tools/ stages rather than
+# committing them. wiki_image_index.json alone is a 14 MB scrape of the
+# wiki's 36k-file image listing.
+tools/stage*.json
+tools/wiki_image_index.json
+tools/fetch*.log
+tools/review/
+tools/review_photos.html
+
+# OS
+.DS_Store
+Thumbs.db

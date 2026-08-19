@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/app_state.dart';
+import 'screens/catalog_screen.dart';
+import 'screens/decoder_screen.dart';
+import 'screens/stats_screen.dart';
+import 'theme/app_theme.dart';
+import 'widgets/release_card.dart';
+import 'screens/release_detail_sheet.dart';
+
+/// Bottom-navigation shell.
+///
+/// The four destinations sit within thumb reach at the bottom of the screen;
+/// the previous build put every function behind icons in a top app bar, which
+/// is the hardest place to reach one-handed on a modern phone.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _index = 0;
+
+  // IndexedStack preserves each tab's scroll position and keyboard state.
+  static const _screens = [
+    CatalogScreen(),
+    DecoderScreen(),
+    _OwnedTab(),
+    StatsScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final es = state.isEs;
+
+    if (state.isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator(color: AppTheme.racingRed)),
+      );
+    }
+
+    return Scaffold(
+      body: IndexedStack(index: _index, children: _screens),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.grid_view_outlined),
+            selectedIcon: const Icon(Icons.grid_view),
+            label: es ? 'Catálogo' : 'Catalog',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.qr_code_scanner_outlined),
+            selectedIcon: const Icon(Icons.qr_code_scanner),
+            label: es ? 'Decoder' : 'Decoder',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.inventory_2_outlined),
+            selectedIcon: const Icon(Icons.inventory_2),
+            label: es ? 'Mi colección' : 'Mine',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.insights_outlined),
+            selectedIcon: const Icon(Icons.insights),
+            label: es ? 'Progreso' : 'Progress',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Mine" reuses the catalog grid with the ownership filter pinned on.
+class _OwnedTab extends StatefulWidget {
+  const _OwnedTab();
+
+  @override
+  State<_OwnedTab> createState() => _OwnedTabState();
+}
+
+class _OwnedTabState extends State<_OwnedTab> {
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final es = state.isEs;
+    final owned = state.all.where((r) => state.isOwned(r.id)).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(es ? 'Mi colección' : 'My collection'),
+        actions: [
+          TextButton(
+            onPressed: () => state.setLanguage(state.isEs ? 'en' : 'es'),
+            child: Text(
+              state.isEs ? 'ES' : 'EN',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+      body: owned.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.inventory_2_outlined,
+                        size: 56, color: Colors.white.withValues(alpha: 0.22)),
+                    const SizedBox(height: 14),
+                    Text(
+                      es ? 'Aún no marcas ninguno' : 'Nothing marked yet',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      es
+                          ? 'Toca el botón + sobre cualquier foto del catálogo para agregarlo aquí.'
+                          : 'Tap the + on any catalog photo to add it here.',
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _OwnedGrid(state: state),
+    );
+  }
+}
+
+class _OwnedGrid extends StatelessWidget {
+  final AppState state;
+  const _OwnedGrid({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final owned = state.all.where((r) => state.isOwned(r.id)).toList();
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 200,
+        childAspectRatio: 0.74,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+      ),
+      itemCount: owned.length,
+      itemBuilder: (context, i) => ReleaseCard(
+        release: owned[i],
+        onTap: () => showReleaseDetail(context, owned[i]),
+      ),
+    );
+  }
+}

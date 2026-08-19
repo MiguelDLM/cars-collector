@@ -1,0 +1,74 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:disney_cars_diecast_collector/models/release.dart';
+import 'package:disney_cars_diecast_collector/data/catalog_repository.dart';
+
+/// Guards the invariants that the old catalog violated.
+void main() {
+  late Map<String, dynamic> catalog;
+  late List<Release> releases;
+
+  setUpAll(() {
+    catalog = jsonDecode(File('assets/data/catalog.json').readAsStringSync())
+        as Map<String, dynamic>;
+    final lookups =
+        CatalogLookups.fromJson(catalog['lookups'] as Map<String, dynamic>);
+    releases = (catalog['releases'] as List)
+        .cast<Map<String, dynamic>>()
+        .map((r) => Release.fromRow(r, lookups))
+        .toList();
+  });
+
+  test('every release has a unique id', () {
+    final ids = releases.map((r) => r.id).toSet();
+    expect(ids.length, releases.length);
+  });
+
+  test('no duplicate name + year + collection', () {
+    final keys = releases
+        .map((r) => '${r.nameEn.toLowerCase()}|${r.year}|${r.collectionType}')
+        .toList();
+    expect(keys.toSet().length, keys.length,
+        reason: 'the old catalog had 680 records duplicated this way');
+  });
+
+  test('every referenced photo file exists on disk', () {
+    final missing = releases
+        .where((r) => r.hasPhoto && !File(r.assetPath).existsSync())
+        .map((r) => r.assetPath)
+        .toList();
+    expect(missing, isEmpty);
+  });
+
+  test('no single photo is shared by an implausible number of releases', () {
+    final counts = <String, int>{};
+    for (final r in releases.where((r) => r.hasPhoto)) {
+      counts[r.photo!] = (counts[r.photo!] ?? 0) + 1;
+    }
+    final worst =
+        counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    // The old catalog pointed 3,431 of 4,157 records at one McQueen image.
+    expect(worst.value, lessThan(120),
+        reason: 'photo ${worst.key} is reused ${worst.value} times');
+  });
+
+  test('catalog carries no per-user state', () {
+    final row = (catalog['releases'] as List).first as Map<String, dynamic>;
+    for (final banned in ['isCollected', 'isWishlisted', 'condition', 'notes']) {
+      expect(row.containsKey(banned), isFalse,
+          reason: '$banned belongs on the device, not in a bundled asset');
+    }
+  });
+
+  test('most releases have a verified toy photo', () {
+    final withPhoto = releases.where((r) => r.hasPhoto).length;
+    expect(withPhoto / releases.length, greaterThan(0.9));
+  });
+
+  test('blind bag codes parse', () {
+    expect(BlindBagCode.parse('U45A/12')?.toString(), 'U45A/12');
+    expect(BlindBagCode.parse('v12a 30')?.toString(), 'V12A/30');
+    expect(BlindBagCode.parse('nonsense'), isNull);
+  });
+}

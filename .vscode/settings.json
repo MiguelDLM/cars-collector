@@ -1,0 +1,25 @@
+{
+  "dart.flutterHotReloadOnSave": "always",
+  "dart.openDevTools": "flutter",
+  "dart.previewFlutterUiGuides": true,
+  "dart.lineLength": 80,
+  "editor.formatOnSave": true,
+  "editor.rulers": [80],
+  "[dart]": {
+    "editor.defaultFormatter": "Dart-Code.dart-code",
+    "editor.codeActionsOnSave": { "source.fixAll": "explicit" }
+  },
+  "files.exclude": {
+    "**/.dart_tool": true,
+    "**/build": true,
+    "**/.backup_*": true
+  },
+  "search.exclude": {
+    "assets/photos": true,
+    "assets/data": true,
+    "tools/stage*.json": true,
+    "tools/wiki_image_index.json": true,
+    ".backup_*": true,
+    "build": true
+  }
+}

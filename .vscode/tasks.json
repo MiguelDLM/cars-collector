@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "flutter: analyze",
+      "type": "shell",
+      "command": "flutter analyze",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "flutter: test",
+      "type": "shell",
+      "command": "flutter test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "catalog: rebuild",
+      "detail": "Re-runs the data pipeline (dedupe, photo match, catalog, web page).",
+      "type": "shell",
+      "command": "python3 tools/clean_catalog.py && python3 tools/match_photos.py && python3 tools/fetch_photos.py && python3 tools/build_catalog.py && python3 tools/build_web.py && python3 tools/build_review_sheet.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "web: serve",
+      "type": "shell",
+      "command": "python3 tools/serve.py",
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

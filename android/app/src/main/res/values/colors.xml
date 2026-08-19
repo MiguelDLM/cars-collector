@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppTheme.surface -->
+    <color name="launch_bg">#16171B</color>
+</resources>
