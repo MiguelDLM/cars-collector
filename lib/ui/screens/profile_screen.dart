@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/app_info.dart';
 import '../../data/app_state.dart';
 import '../../models/collector_level.dart';
 import '../theme/app_theme.dart';
+import 'backup_screen.dart';
 
 /// Collection progress plus the two settings that change what the app shows:
 /// the collector level and the language.
@@ -13,8 +15,13 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final es = state.isEs;
-    final owned = state.ownedCount;
-    final total = state.all.length;
+    // Counted in cards at the current level, the same unit the catalog shows
+    // and the Mine tab lists. Reporting raw releases here made the headline
+    // disagree with every other number in the app: a Beginner browsing 625
+    // cards was told they had 3 of 2,724.
+    final owned = state.levelOwnedCount;
+    final total = state.levelTotalCount;
+    final unit = state.level.unitFor(state.lang);
     final byCollection = state.totalByCollection();
     final ownedBy = state.statsByCollection();
 
@@ -42,7 +49,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  es ? 'de $total lanzamientos' : 'of $total releases',
+                  es ? 'de $total $unit' : 'of $total $unit',
                   style: TextStyle(
                       fontSize: 13,
                       color: Colors.white.withValues(alpha: 0.85)),
@@ -87,6 +94,15 @@ class ProfileScreen extends StatelessWidget {
                   value: '${total - owned}',
                   icon: Icons.radio_button_unchecked,
                   color: AppTheme.pistonGold,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MiniStat(
+                  label: es ? 'Míos' : 'Custom',
+                  value: '${state.customCount}',
+                  icon: Icons.auto_awesome,
+                  color: AppTheme.customAccent,
                 ),
               ),
             ],
@@ -146,11 +162,161 @@ class ProfileScreen extends StatelessWidget {
               selectedForegroundColor: Colors.white,
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
+          Text(
+            es ? 'Moneda' : 'Currency',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            es
+                ? 'Con la que se muestran los precios de compra que anotas.'
+                : 'Used to show the purchase prices you record.',
+            style: TextStyle(
+                fontSize: 12.5, color: Colors.white.withValues(alpha: 0.55)),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in const ['€', '\$', '£', 'MX\$', 'ARS', 'COP'])
+                ChoiceChip(
+                  label: Text(c),
+                  selected: state.currency == c,
+                  onSelected: (_) => state.setCurrency(c),
+                ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          const Divider(height: 32),
+          _ExportRow(
+            title: es ? 'Exportar e importar' : 'Export and import',
+            subtitle: es
+                ? 'Guarda tu colección como hoja de cálculo o copia de seguridad, restáurala, y saca tus aportaciones para el catálogo.'
+                : 'Save your collection as a spreadsheet or a backup, restore it, and extract your contributions for the catalog.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ChangeNotifierProvider<AppState>.value(
+                value: state,
+                child: const BackupScreen(),
+              ),
+            )),
+          ),
+          const SizedBox(height: 36),
+          const _Colophon(),
         ],
       ),
     );
   }
+}
+
+/// Name, mark and version, at the foot of the last screen.
+///
+/// The package id is here because it is the one identifier that survives a
+/// rename of everything else: it is what a bug report, a store listing and an
+/// `adb` session all agree on.
+class _Colophon extends StatelessWidget {
+  const _Colophon();
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = Colors.white.withValues(alpha: 0.35);
+
+    return Column(
+      children: [
+        Opacity(
+          opacity: 0.75,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.asset(
+              'assets/ico.png',
+              width: 56,
+              height: 56,
+              // The source is 1254px square; decoding it at footer size keeps
+              // 6 MB of bitmap out of memory for a 56dp mark.
+              cacheWidth: (56 * MediaQuery.devicePixelRatioOf(context)).round(),
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          AppInfo.displayName,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
+            color: Colors.white.withValues(alpha: 0.6),
+          ),
+        ),
+        if (AppInfo.isLoaded) ...[
+          const SizedBox(height: 3),
+          Text(
+            'v${AppInfo.versionLabel}',
+            style: TextStyle(
+              fontSize: 12,
+              color: dim,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Doorway to the export screen. A row rather than a button because it leads
+/// somewhere rather than doing something.
+class _ExportRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ExportRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppTheme.surfaceCard,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Icon(Icons.ios_share, size: 22),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: Colors.white.withValues(alpha: 0.55)),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right,
+                    color: Colors.white.withValues(alpha: 0.35)),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 /// A selectable collector level, showing how many cards it yields so the
@@ -293,8 +459,8 @@ class _MiniStat extends StatelessWidget {
             Icon(icon, color: color, size: 20),
             const SizedBox(height: 10),
             Text(value,
-                style: const TextStyle(
-                    fontSize: 24, fontWeight: FontWeight.w800)),
+                style:
+                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
             Text(
               label,
               style: TextStyle(

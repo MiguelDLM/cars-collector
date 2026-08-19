@@ -19,6 +19,18 @@ python3 tools/build_review_sheet.py # 6  hoja de revisión visual
 python3 tools/prune_photos.py       # 7  borra fotos que ya nadie usa
 ```
 
+Fuera de la secuencia, cuando cambia el arte de la app:
+
+```bash
+python3 tools/build_app_icon.py     # iconos de launcher + marca in-app
+```
+
+Fuera de la secuencia, cuando llega una aportación desde la app:
+
+```bash
+python3 tools/import_contribution.py <aportacion.zip>   # -> source/contributed.json
+```
+
 La etapa 0 sólo hace falta después de clonar el repo, o cuando quieras recoger
 fotos nuevas subidas a la wiki: su salida son 14 MB y no está versionada.
 
@@ -65,6 +77,38 @@ las fotos conscientes de la línea quedaron 148 huérfanas (4.8 MB).
 
 **6 · `build_review_sheet.py`** — Genera `tools/review_photos.html`: ábrelo en
 el navegador para aprobar o rechazar visualmente lo no verificado.
+
+**`import_contribution.py`** — Lee el zip que produce `Perfil → Exportar e
+importar → Aportación al catálogo` y lo deja donde la etapa 4 lo encuentra: los coches en
+`tools/source/contributed.json`, las fotos convertidas a WebP en
+`assets/photos/contrib_*.webp`. Es idempotente: reimportar un paquete más nuevo
+actualiza por id en vez de duplicar.
+
+Las fotos que llegan por aquí **no** pasan por la cola de revisión que sí
+necesitan las de `fetch_web_photos.py`. La revisión existe porque el script
+adivina; aquí alguien comparó la foto con el juguete, que es la única
+verificación que cuenta. Por eso ganan también a las de la wiki.
+
+Una aportación que *reemplaza* una foto ya publicada es una señal aparte: el
+emparejador puso el coche equivocado en esa tarjeta. El importador las cuenta y
+las lista, porque la regla que la produjo puede estar fallando en otros sitios.
+
+**`build_app_icon.py`** — Genera todos los iconos desde
+`tools/source/app_icon.png`. El máster es opaco y sus esquinas son **negras**,
+no transparentes, así que un launcher dibujaría un cuadrado negro enmarcando el
+badge; una máscara con el mismo radio de esquina que ya trae el arte (18%) lo
+resuelve.
+
+El icono adaptativo de Android 8+ se parte en fondo rojo plano y primer plano
+con el badge al 68% del lienzo. Los iconos adaptativos se recortan con la forma
+que quiera el launcher — círculo, squircle, gota — y sólo el 66% central está
+garantizado, así que un badge a sangre perdería su marco plateado en la mayoría
+de los teléfonos. El color de fondo se **muestrea** del propio badge, para que
+reexportar el arte en otro tono no deje un fondo que ya no le pega.
+
+La marca que se ve dentro de la app sale de aquí también, a 256 px: el máster
+son 2,2 MB y no es razonable meterlos en el bundle para dibujar 56 dp en el pie
+del perfil.
 
 ## Las fotos no están versionadas
 

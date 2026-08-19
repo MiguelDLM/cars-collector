@@ -1,4 +1,4 @@
-package com.migueldlm.disney_cars_diecast_collector
+package com.museovirtualnacional.carscollector
 
 import io.flutter.embedding.android.FlutterActivity
 

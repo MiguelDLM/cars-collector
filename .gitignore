@@ -51,3 +51,6 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# Kotlin incremental-build cache, recreated by every Gradle run.
+android/.kotlin/
