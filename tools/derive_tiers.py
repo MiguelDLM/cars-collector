@@ -54,7 +54,14 @@ def build_character_vocab(names):
     # A candidate that properly contains a shorter candidate is a decorated
     # form of it. Resolve to the shortest core, transitively.
     parent = {}
-    by_len = sorted(bare, key=lambda b: len(normed[b]))
+    # Sort by length, then by the normalised and raw forms. The extra keys are
+    # what make the result reproducible: `bare` is a set, and two spellings of
+    # one name normalise to the same length ("GoGo Logano"/"Gogo Logano",
+    # "Ryan 'Inside' Laney"/'Ryan "Inside" Laney'). Sorting on length alone
+    # left that tie to set iteration order, which Python randomises per
+    # process -- so rebuilding the catalog changed two labels at random and
+    # showed a diff in a versioned asset for no reason.
+    by_len = sorted(bare, key=lambda b: (len(normed[b]), normed[b], b))
     for b in bare:
         nb = normed[b]
         for other in by_len:
@@ -80,7 +87,10 @@ def derive(releases):
     """
     names = [r['nameEn'] for r in releases]
     vocab = build_character_vocab(names)
-    cores = sorted(set(vocab.values()), key=lambda c: len(norm(c)))
+    # Same total ordering as build_character_vocab, and for the same reason:
+    # the first core whose normalised form matches wins, so a tie left to set
+    # iteration order picks a different spelling on each run.
+    cores = sorted(set(vocab.values()), key=lambda c: (len(norm(c)), norm(c), c))
     core_normed = [(norm(c), c) for c in cores]
 
     # Trailing accessory and disguise phrases qualify the car, they do not name

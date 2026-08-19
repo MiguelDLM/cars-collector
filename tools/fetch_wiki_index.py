@@ -15,11 +15,25 @@ UA = {'User-Agent': 'DisneyCarsDiecastCollector/1.0 (personal collection catalog
 
 
 def query(**params):
+    """One API page, retried with backoff.
+
+    The crawl is ~75 sequential requests and the wiki intermittently answers a
+    500. Without this, one blip at image 25,000 threw away the whole run and
+    wrote nothing -- which is exactly what a fresh clone hits.
+    """
     params.setdefault('format', 'json')
     params.setdefault('action', 'query')
-    req = urllib.request.Request(API + '?' + urllib.parse.urlencode(params),
-                                 headers=UA)
-    return json.load(urllib.request.urlopen(req, timeout=60))
+    url = API + '?' + urllib.parse.urlencode(params)
+    for attempt in range(6):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            return json.load(urllib.request.urlopen(req, timeout=60))
+        except Exception as exc:
+            if attempt == 5:
+                raise
+            wait = 2 ** attempt
+            print(f'  retry in {wait}s ({exc})', flush=True)
+            time.sleep(wait)
 
 
 def main():
