@@ -119,6 +119,81 @@ def drop_fabricated_duplicates(records, characters):
     return kept, dropped
 
 
+# Sub-line names that only ever appear on records the "_auto" scrapers emitted.
+# Mattel has no 1:55 "Lights & Sounds" die-cast line: the four records carrying
+# a code spell it "HDX25-LGT".."HDX28-LGT" with stamps "LGT01".."LGT04", a
+# perfect sequence that no real assortment produces, and the die-cast wiki has
+# no page, no image and no hit for any of those codes.
+INVENTED_SUBLINE = re.compile(
+    r'lights?\s*(&|and)?\s*sounds?|luces y sonido', re.I)
+
+
+def drop_invented_records(records):
+    """Drop records a scraper generated rather than observed.
+
+    The "_auto" scripts emitted a cartesian product of character x sub-line and
+    invented the details to fill it: "(Color Changers Shift)", "(Glow Racers
+    Neon)" and "(Lights & Sounds LED)" for the same character, all dated 2023,
+    all without a Mattel code. A record with that provenance and no real code
+    is not evidence that the product exists.
+    """
+    kept, dropped = [], []
+    for r in records:
+        generated = r['id'].endswith('_auto')
+        no_code = code_quality(r.get('code', '')) < 2
+        # The Lights & Sounds records go regardless of what their code looks
+        # like: the four that carry one are HDX25-LGT..HDX28-LGT with stamps
+        # LGT01..LGT04, and the wiki returns nothing for any of them.
+        invented_line = bool(INVENTED_SUBLINE.search(r['nameEn']))
+        if (generated and no_code) or invented_line:
+            dropped.append(r)
+        else:
+            kept.append(r)
+    return kept, dropped
+
+
+# One product line, written three ways in a single name: "Rayo McQueen Neón
+# (Glow Racers Brilla en Oscuridad)" stacks the English line name, the Spanish
+# translation and the marketing word for the same thing, which reads as three
+# separate lines. The collection field already says which line a release is in,
+# so the name only needs to carry what makes this release different from its
+# siblings.
+LINE_NOISE = re.compile(
+    r'\b('
+    r'glow\s*racers?|glow[\s-]*in[\s-]*the[\s-]*dark|'
+    r'brilla\s+en\s+(la\s+)?oscuridad|ne[oó]n|'
+    r'color\s*changers?|cambia\s+de\s+color|'
+    r'mini\s*racers?|mainline|1:55|die-?cast'
+    r')\b', re.I)
+
+
+def tidy_line_name(name):
+    """Remove the product-line words the collection field already carries."""
+    def clean_group(match):
+        inner = LINE_NOISE.sub(' ', match.group(1))
+        inner = re.sub(r'\s{2,}', ' ', inner).strip(' -,/')
+        return f' ({inner})' if inner else ''
+
+    out = re.sub(r'\s*\(([^()]*)\)', clean_group, name)
+    # A line word left dangling outside the brackets, e.g. "Flo Neón Brilla...".
+    out = LINE_NOISE.sub(' ', out)
+    out = re.sub(r'\s{2,}', ' ', out).strip(' -,')
+    return out or name
+
+
+def tidy_names(records):
+    """Apply tidy_line_name to both languages, keeping names non-empty."""
+    changed = 0
+    for r in records:
+        for field in ('nameEn', 'nameEs'):
+            original = r.get(field) or ''
+            tidied = tidy_line_name(original)
+            if tidied and tidied != original:
+                r[field] = tidied
+                changed += 1
+    return changed
+
+
 def merge_by_product_code(records):
     """Collapse records sharing character, year, line and a real Mattel code."""
     characters, _, _ = derive(records)
@@ -194,6 +269,10 @@ def main():
     characters, _, _ = derive(kept)
     kept, fabricated = drop_fabricated_duplicates(kept, characters)
     print(f'  records dropped with invented codes   : {len(fabricated)}')
+
+    # Fourth pass: records a scraper generated rather than observed.
+    kept, invented = drop_invented_records(kept)
+    print(f'  records dropped as scraper inventions : {len(invented)}')
     print(f'kept after all passes: {len(kept)}')
 
     still_junk = [r for r in kept if code_quality(r['code']) == 0]
@@ -216,12 +295,15 @@ def main():
                 blanked += 1
     print(f'invented packaging/stamp codes cleared: {blanked}')
 
+    renamed = tidy_names(kept)
+    print(f'names with the line spelled out redundantly tidied: {renamed}')
+
     out = ROOT / 'tools' / 'stage1_clean.json'
     out.write_text(json.dumps(kept, ensure_ascii=False))
     audit = ROOT / 'tools' / 'stage1_dropped.json'
     audit.write_text(json.dumps(
         {'dupes': dropped, 'future': future, 'same_code': same_code,
-         'fabricated': fabricated},
+         'fabricated': fabricated, 'invented': invented},
         ensure_ascii=False))
     print(f'wrote {out.relative_to(ROOT)} and {audit.relative_to(ROOT)}')
 

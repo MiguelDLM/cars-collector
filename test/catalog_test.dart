@@ -175,6 +175,37 @@ void main() {
     }
   });
 
+  test('the invented Lights & Sounds line is gone', () {
+    // Mattel has no 1:55 "Lights & Sounds" die-cast line. The 21 records came
+    // from an "_auto" scraper; 17 carried no code at all and the four that did
+    // were HDX25-LGT..HDX28-LGT with stamps LGT01..LGT04 -- a perfect sequence
+    // no real assortment produces -- and the die-cast wiki returns nothing for
+    // any of those codes.
+    final pattern = RegExp(r'lights?\s*(&|and)?\s*sounds?|luces y sonido',
+        caseSensitive: false);
+    final survivors = releases
+        .where((r) => pattern.hasMatch('${r.nameEn} ${r.nameEs}'))
+        .map((r) => r.nameEn)
+        .toList();
+    expect(survivors, isEmpty);
+  });
+
+  test('a name never spells out the line its collection already states', () {
+    // "Rayo McQueen Neón (Glow Racers Brilla en Oscuridad)" stacked the English
+    // line name, its Spanish translation and the marketing word for the same
+    // thing, so one line read as three.
+    final noise = RegExp(
+        r'glow\s*racers?|glow[\s-]*in[\s-]*the[\s-]*dark'
+        r'|brilla\s+en\s+(la\s+)?oscuridad|ne[oó]n'
+        r'|color\s*changers?|cambia\s+de\s+color|mini\s*racers?',
+        caseSensitive: false);
+    final offenders = releases
+        .where((r) => noise.hasMatch('${r.nameEn} ${r.nameEs}'))
+        .map((r) => '${r.nameEn} / ${r.nameEs}')
+        .toList();
+    expect(offenders, isEmpty);
+  });
+
   test('every release carries both grouping keys', () {
     expect(releases.where((r) => r.characterId < 0), isEmpty);
     expect(releases.where((r) => r.variantId < 0), isEmpty);

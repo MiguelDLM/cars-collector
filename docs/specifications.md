@@ -195,6 +195,30 @@ mismo SKU.
 Lo que **no** se fusiona son productos con SKUs distintos aunque los nombres se
 aniden: `DJ` [P7058] y `DJ with Metallic Finish` [R6514] son dos juguetes.
 
+### Productos inventados
+
+Los scripts `_auto` no solo rellenaron códigos: generaron un **producto
+cartesiano** de personaje × sub-línea y le inventaron los datos. Para cada
+personaje emitieron un `(Color Changers Shift)`, un `(Glow Racers Neon)` y un
+`(Lights & Sounds LED)`, todos fechados 2023 y sin código.
+
+**Mattel no tiene una línea "Lights & Sounds" de die-cast 1:55.** De los 21
+registros, 17 no traían código y los 4 restantes eran `HDX25-LGT`..`HDX28-LGT`
+con sellos `LGT01`..`LGT04` — una secuencia perfecta que ningún surtido real
+produce. La wiki de die-casts no devuelve nada para ninguno de esos códigos.
+
+Se eliminan **52 registros** con esa procedencia. Los 210 que quedan sin código
+vienen todos del scrape de la wiki y **todos tienen al menos una imagen ahí**:
+son productos reales cuyo SKU el scraper no capturó.
+
+### Una línea, un nombre
+
+`Rayo McQueen Neón (Glow Racers Brilla en Oscuridad)` apilaba el nombre inglés
+de la línea, su traducción y la palabra de mercadotecnia para lo mismo, así que
+una sola línea se leía como tres. El campo de colección ya dice a qué línea
+pertenece un lanzamiento, así que el nombre solo conserva lo que lo distingue
+de sus hermanos: `Rayo McQueen (#95)`.
+
 ### Códigos inventados
 
 Los scrapers `_auto` rellenaron el SKU faltante pegando el nombre del personaje
