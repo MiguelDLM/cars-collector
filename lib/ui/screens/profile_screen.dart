@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/app_info.dart';
 import '../../data/app_state.dart';
+import '../../data/dev_settings.dart';
 import '../../models/collector_level.dart';
 import '../theme/app_theme.dart';
 import 'backup_screen.dart';
+import 'dev_tools_screen.dart';
 
 /// Collection progress plus the two settings that change what the app shows:
 /// the collector level and the language.
@@ -202,6 +206,19 @@ class ProfileScreen extends StatelessWidget {
               ),
             )),
           ),
+          if (state.dev.unlocked) ...[
+            const SizedBox(height: 10),
+            _ExportRow(
+              icon: Icons.construction,
+              title: es
+                  ? 'Herramientas de desarrollo'
+                  : 'Developer tools',
+              subtitle: es
+                  ? 'Editar el catálogo, fusionar duplicados y publicar las correcciones.'
+                  : 'Edit the catalog, merge duplicates and publish the corrections.',
+              onTap: () => DevToolsScreen.open(context),
+            ),
+          ],
           const SizedBox(height: 36),
           const _Colophon(),
         ],
@@ -210,13 +227,90 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-/// Name, mark and version, at the foot of the last screen.
+/// Name, mark and version, at the foot of the last screen -- and the way into
+/// the developer tools.
 ///
 /// The package id is here because it is the one identifier that survives a
 /// rename of everything else: it is what a bug report, a store listing and an
 /// `adb` session all agree on.
-class _Colophon extends StatelessWidget {
+///
+/// Seven taps on the mark unlock the maintainer's tools. A hidden gesture
+/// rather than a visible switch because the app has two audiences in one
+/// install: a collector who should never meet a "delete this record" button,
+/// and the person who maintains the catalog. Seven is Android's own count for
+/// the same job, which makes it a gesture people already know rather than one
+/// they have to be told.
+class _Colophon extends StatefulWidget {
   const _Colophon();
+
+  @override
+  State<_Colophon> createState() => _ColophonState();
+}
+
+class _ColophonState extends State<_Colophon> {
+  int _taps = 0;
+  Timer? _reset;
+
+  /// Taps further apart than this start the count again, so idly poking the
+  /// logo over a week does not eventually open the tools.
+  ///
+  /// A timer rather than a comparison against `DateTime.now()`: the wall clock
+  /// is the same either way, but a timer is something the widget tester can
+  /// advance, so the rule can actually be tested rather than asserted in a
+  /// comment.
+  static const _window = Duration(seconds: 2);
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _onTap() async {
+    final state = context.read<AppState>();
+    final es = state.isEs;
+    final messenger = ScaffoldMessenger.of(context);
+    _taps += 1;
+    _reset?.cancel();
+    _reset = Timer(_window, () => _taps = 0);
+
+    if (state.dev.unlocked) {
+      // Already unlocked: the gesture is just a shortcut in, and counting
+      // towards an unlock that already happened would be nonsense.
+      if (_taps >= DevSettings.unlockTaps) {
+        _taps = 0;
+        _reset?.cancel();
+        if (mounted) await DevToolsScreen.open(context);
+      }
+      return;
+    }
+
+    final left = DevSettings.unlockTaps - _taps;
+    if (left <= 0) {
+      _taps = 0;
+      _reset?.cancel();
+      await state.dev.setUnlocked(true);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(
+        content: Text(es
+            ? 'Herramientas de desarrollo activadas'
+            : 'Developer tools enabled'),
+      ));
+      if (mounted) await DevToolsScreen.open(context);
+      return;
+    }
+    // Silent until the halfway point: a hint on the first tap would stop it
+    // being hidden at all.
+    if (left <= 3) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(
+        duration: const Duration(milliseconds: 900),
+        content: Text(es
+            ? 'Faltan $left toques'
+            : '$left taps to go'),
+      ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -224,19 +318,26 @@ class _Colophon extends StatelessWidget {
 
     return Column(
       children: [
-        Opacity(
-          opacity: 0.75,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.asset(
-              'assets/ico.png',
-              width: 56,
-              height: 56,
-              // The source is 1254px square; decoding it at footer size keeps
-              // 6 MB of bitmap out of memory for a 56dp mark.
-              cacheWidth: (56 * MediaQuery.devicePixelRatioOf(context)).round(),
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        GestureDetector(
+          onTap: _onTap,
+          // Opaque so the taps land on the whole 56dp square rather than only
+          // on the mark's opaque pixels.
+          behavior: HitTestBehavior.opaque,
+          child: Opacity(
+            opacity: 0.75,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                'assets/ico.png',
+                width: 56,
+                height: 56,
+                // The source is 1254px square; decoding it at footer size keeps
+                // 6 MB of bitmap out of memory for a 56dp mark.
+                cacheWidth:
+                    (56 * MediaQuery.devicePixelRatioOf(context)).round(),
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
             ),
           ),
         ),
@@ -272,11 +373,13 @@ class _ExportRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final IconData icon;
 
   const _ExportRow({
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.icon = Icons.ios_share,
   });
 
   @override
@@ -290,7 +393,7 @@ class _ExportRow extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const Icon(Icons.ios_share, size: 22),
+                Icon(icon, size: 22),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

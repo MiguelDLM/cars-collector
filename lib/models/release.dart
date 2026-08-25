@@ -1,3 +1,5 @@
+import 'catalog_edit.dart';
+
 /// A single die-cast release.
 ///
 /// Fields are read from the interned `catalog.json` schema: repeated strings
@@ -63,6 +65,36 @@ class Release {
           movie,
           '$year',
         ].join(' ').toLowerCase();
+
+  /// This release with a maintainer's corrections laid over it.
+  ///
+  /// Returns the same instance when [edit] changes nothing, so applying an
+  /// empty overlay over 2,672 records allocates nothing and the catalog list
+  /// is untouched.
+  Release withEdit(CatalogEdit? edit) {
+    if (edit == null || edit.isEmpty) return this;
+    return Release(
+      id: id,
+      nameEn: edit.nameEn ?? nameEn,
+      // An English edit carries into Spanish only when the two were the same
+      // string to begin with -- i.e. the record never had a translation. Where
+      // one exists it is the name the app actually shows, and silently
+      // replacing it with English would be a regression dressed as a fix.
+      nameEs: edit.nameEs ??
+          (nameEs == nameEn ? (edit.nameEn ?? nameEs) : nameEs),
+      year: edit.year ?? year,
+      code: edit.code ?? code,
+      collectionType: edit.collectionType ?? collectionType,
+      movie: edit.movie ?? movie,
+      rarity: edit.rarity ?? rarity,
+      castingName: edit.castingName ?? castingName,
+      blindBagCode: edit.blindBagCode ?? blindBagCode,
+      photo: photo,
+      characterId: characterId,
+      variantId: variantId,
+      isCustom: isCustom,
+    );
+  }
 
   String get assetPath =>
       photo == null ? '' : 'assets/photos/$photo';

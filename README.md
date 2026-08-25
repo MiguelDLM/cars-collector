@@ -1,74 +1,70 @@
 # 🏎️ Cars collector
 
-Catálogo y rastreador de colección para vehículos **Disney Pixar Cars die-cast
-de Mattel**. App móvil (Flutter) con una versión web generada del mismo catálogo.
+**English** | [🇪🇸 Versión en español](README.es.md)
+
+Catalog and collection tracker for **Disney Pixar Cars die-cast vehicles by Mattel**. Mobile app built with Flutter alongside a static web version generated from the same catalog dataset.
 
 | | |
 |---|---|
-| Nombre | Cars collector |
-| Paquete | `com.museovirtualnacional.carscollector` |
-| Icono | `tools/source/app_icon.png` → `python3 tools/build_app_icon.py` |
+| **App Name** | Cars collector |
+| **Package ID** | `com.museovirtualnacional.carscollector` |
+| **App Icon** | `tools/source/app_icon.png` → `python3 tools/build_app_icon.py` |
 
-## Qué hay
+---
 
-- **Catálogo de ~3,470 lanzamientos** — Mainline 1:55, Color Changers, Glow
-  Racers y Mini Racers.
-- **Fotografías del juguete real**, no renders de las películas. Las imágenes
-  vienen de la wiki de die-casts, emparejadas con una regla estricta que prefiere
-  dejar un registro sin foto antes que ponerle la foto equivocada.
-- **Decodificador de bolsas sorpresa** — escribe el sello troquelado
-  (`U45A/12`) y te dice qué Mini Racer trae adentro.
-- **Mi colección** — marca lo que tienes y lo que quieres; se guarda en el
-  dispositivo. Cada ejemplar admite **precio, dónde lo compraste, fecha de
-  compra y una nota**.
-- **Coches propios** — añade a mano lo que el catálogo no trae: exclusivas
-  regionales, castings viejos, lo que sea. Viajan por la misma cuadrícula,
-  búsqueda y fichas que el resto.
-- **Fotos reemplazables** — si una foto del catálogo está mal o falta, ponle
-  otra desde la galería, la cámara o una búsqueda en internet. Se guarda en tu
-  dispositivo y sobrevive a cualquier reconstrucción del catálogo.
-- **Exportar e importar** — tu colección como hoja de cálculo o como copia de
-  seguridad, restaurable en otro dispositivo, y un paquete con tus aportaciones
-  para devolverlas al catálogo.
+## 📱 Screenshots
 
-## Correr la app móvil
+| Catalog | Filters | Blind Bag Decoder |
+| :---: | :---: | :---: |
+| <img src="docs/screenshot_catalog.jpg" width="240" alt="Catalog" /> | <img src="docs/screenshot_filters.jpg" width="240" alt="Filters" /> | <img src="docs/screenshot_decoder.jpg" width="240" alt="Decoder" /> |
+
+| My Collection | Profile & Statistics |
+| :---: | :---: |
+| <img src="docs/screenshot_collection.jpg" width="240" alt="My Collection" /> | <img src="docs/screenshot_profile.jpg" width="240" alt="Profile and stats" /> |
+
+---
+
+## ✨ Features
+
+- **Extensive Catalog (~2,670+ releases)** — Covers Mainline 1:55, Color Changers, Glow Racers, and Mini Racers lines.
+- **Authentic Toy Photography** — High-resolution photos of real physical die-cast toys rather than movie renders.
+- **Blind Bag Decoder** — Enter the batch code stamped on the bag seam (e.g. `U45A/12`) to instantly identify which Mini Racer is inside.
+- **Collection Management** — Track owned vehicles, missing items, and wishlist. Record acquisition price, store, date, and custom notes.
+- **Custom Additions** — Manually add unique items, regional exclusives, prototypes, or older castings that seamlessly integrate into the grid and search.
+- **Replaceable Images** — Replace catalog photos with shots from your camera, gallery, or web search, saved locally and persisted across catalog rebuilds.
+- **Import & Export** — Export collections to spreadsheets or backup archives, restorable across devices or packagable as catalog contributions.
+
+---
+
+## 🚀 Getting Started
+
+### Mobile App (Flutter)
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-### Primero: traer las fotos
+The photographic library (**~983 WebP images**, ~25 MB in `assets/photos/`) is version-controlled in the repository, enabling immediate, offline, and reproducible builds without external downloads.
 
-Las ~990 fotografías de los die-cast **no están versionadas** (26 MB de
-fotografía de producto de terceros, reproducible desde la tubería). La app
-compila y corre sin ellas — las tarjetas muestran un marcador de "sin foto" —
-pero para verlas:
+#### Build and Install Release APK
 
 ```bash
-python3 tools/fetch_wiki_index.py   # índice de la wiki (~14 MB, una vez)
-python3 tools/clean_catalog.py      # hace falta: produce stage1_clean.json
-python3 tools/match_photos.py       # hace falta: produce stage2_photos.json
-python3 tools/fetch_photos.py       # descarga y convierte a WebP
-python3 tools/fetch_web_photos.py   # lo que la wiki no cubre (opcional)
+flutter build apk --release
+adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Las dos etapas del medio no son opcionales en un clon limpio: `fetch_photos.py`
-lee `stage2_photos.json`, y ese archivo tampoco está versionado.
-
-Tarda unos 20 minutos por el límite de velocidad con la wiki. Es reanudable:
-si vuelves a correrlo, salta lo que ya está descargado.
-
-## Correr la web
+### Web Version
 
 ```bash
 python3 tools/serve.py     # http://localhost:8080/index.html
 ```
 
-## Reconstruir el catálogo
+---
 
-La tubería de datos vive en `tools/` y corre por etapas. Ver
-[`tools/README.md`](tools/README.md).
+## 🔄 Data Pipeline & Catalog Rebuilding
+
+The data processing pipeline is located in `tools/` and executes in stages. See [`tools/README.md`](tools/README.md) for full details.
 
 ```bash
 python3 tools/clean_catalog.py
@@ -78,33 +74,55 @@ python3 tools/build_catalog.py
 python3 tools/build_web.py
 ```
 
-Después de reconstruir, abre `tools/review_photos.html` para revisar
-visualmente las fotos que no se verificaron automáticamente.
+To visually audit photos that could not be verified automatically, open `tools/review_photos.html`.
 
-## La app también edita el catálogo
+### Updating Photos from Wiki
 
-Los coches que añades y las fotos que reemplazas son correcciones: el
-coleccionista tiene el juguete en la mano y ve lo que la tubería no puede ver.
-`Perfil → Exportar e importar → Aportación al catálogo` las empaqueta, y esto las devuelve:
+To fetch newly uploaded images from `dpcarswiki.com`:
 
 ```bash
-python3 tools/import_contribution.py aportacion-catalogo-AAAAMMDD-HHMM.zip
-python3 tools/build_catalog.py
+python3 tools/fetch_wiki_index.py   # wiki index (~14 MB, one-off)
+python3 tools/clean_catalog.py      # generates stage1_clean.json
+python3 tools/match_photos.py       # generates stage2_photos.json
+python3 tools/fetch_photos.py       # downloads and converts to WebP
+python3 tools/fetch_web_photos.py   # auxiliary web search images (optional)
 ```
 
-El importador deja lo aportado en `tools/source/contributed.json` y convierte
-las fotos a WebP en `assets/photos/`. `build_catalog.py` las mezcla antes de
-agrupar, así que un coche aportado llega a los tres niveles de coleccionista
-como cualquier otro, y una foto aportada gana a la de la wiki y a la de
-búsqueda web — es la única que alguien comparó contra el objeto real.
+---
 
-## Documentación
+## 🛠️ In-App Catalog Editing & Dev Tools
 
-- [`docs/schema.md`](docs/schema.md) — estructura de datos y por qué cambió.
-- [`docs/specifications.md`](docs/specifications.md) — reglas de fotografía y
-  criterios de diseño móvil.
+Collector contributions and catalog fixes can be performed directly from the app:
 
-## Respaldo
+1. **User Contributions**: Go to `Profile → Export & Import → Catalog Contribution` to bundle your added cars and photo overrides into a `.zip` archive.
+   ```bash
+   python3 tools/import_contribution.py aportacion-catalogo-YYYYMMDD-HHMM.zip
+   python3 tools/build_catalog.py
+   ```
+2. **Developer Tools**: Tapping 7 times on the footer icon in the **Profile** tab unlocks an administrative management screen to edit records, merge duplicates, replace photos, and commit updates directly to GitHub via a Personal Access Token.
 
-`.backup_20260819/` conserva el catálogo original, las imágenes anteriores y los
-scripts sueltos que se reemplazaron.
+---
+
+## 📦 Automated Release (CI/CD)
+
+The GitHub Actions workflow (`.github/workflows/release.yml`) manages continuous delivery:
+- Automatically detects changes in catalog data, photos, or Flutter source code.
+- Bumps `versionCode` and `versionName` according to semantic change rules ([`tools/release_version.py`](tools/release_version.py)).
+- Compiles the release APK and publishes a new GitHub Release.
+
+### APK Signing Configuration
+
+| Secret | Description |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded keystore (`base64 -w0 release.jks`) |
+| `ANDROID_STORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Key alias |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+---
+
+## 📚 Technical Documentation
+
+- [`docs/schema.md`](docs/schema.md) — JSON data schemas and relational design.
+- [`docs/specifications.md`](docs/specifications.md) — Photography guidelines, UX design criteria, and data flows.
+- [`tools/README.md`](tools/README.md) — Documentation for processing scripts and tools.

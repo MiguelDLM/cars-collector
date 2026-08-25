@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import '../models/catalog_edit.dart';
 import '../models/catalog_entry.dart';
 import '../models/collection_item.dart';
 import '../models/collector_level.dart';
@@ -9,6 +10,7 @@ import '../models/release.dart';
 import 'app_info.dart';
 import 'catalog_repository.dart';
 import 'collection_store.dart';
+import 'dev_settings.dart';
 import 'export_service.dart';
 import 'import_service.dart';
 import 'user_photo_store.dart';
@@ -20,6 +22,8 @@ class AppState extends ChangeNotifier {
   final CatalogRepository _catalog = CatalogRepository();
   final CollectionStore _store = CollectionStore();
   final UserPhotoStore _photos = UserPhotoStore();
+  final CatalogOverlayStore _overlayStore = CatalogOverlayStore();
+  final DevSettings _dev = DevSettings();
 
   bool _loading = true;
   String _lang = 'es';
@@ -50,6 +54,16 @@ class AppState extends ChangeNotifier {
   List<CatalogEntry> get entries => _entries;
   List<Release> get all => _catalog.releases;
   CatalogRepository get catalog => _catalog;
+
+  /// Developer-only settings and the GitHub target. Held here rather than
+  /// provided separately so every screen that already has [AppState] can reach
+  /// them without a second provider in the tree.
+  DevSettings get dev => _dev;
+
+  UserPhotoStore get userPhotos => _photos;
+
+  /// The maintainer's corrections to the shipped catalog.
+  CatalogOverlay get overlay => _catalog.overlay;
 
   int get ownedCount => _store.owned.length;
   int get wishlistCount => _store.wishlist.length;
@@ -90,8 +104,18 @@ class AppState extends ChangeNotifier {
       _ownership != OwnershipFilter.all;
 
   Future<void> init() async {
-    await Future.wait(
-        [_catalog.load(), _store.load(), _photos.init(), AppInfo.load()]);
+    await Future.wait([
+      _catalog.load(),
+      _store.load(),
+      _photos.init(),
+      _overlayStore.load(),
+      _dev.load(),
+      AppInfo.load(),
+    ]);
+    // Corrections before customs: both feed _rebuild, and applying the overlay
+    // first means the combined list is computed once rather than twice.
+    _catalog.setOverlay(_overlayStore.overlay);
+    _dev.addListener(notifyListeners);
     _catalog.setCustom(_store.customs.map((c) => c.toRelease()).toList());
     final storedLevel = _store.level;
     _levelChosen = storedLevel != null;
@@ -434,9 +458,98 @@ class AppState extends ChangeNotifier {
     return m;
   }
 
+  // --- Developer corrections to the catalog --------------------------------
+
+  /// Applies field-level corrections to a shipped record.
+  ///
+  /// An edit that changes nothing removes the overlay row instead of storing an
+  /// empty one, which is how a maintainer undoes a correction: reopen the form,
+  /// put the original values back, save.
+  Future<void> editRelease(String id, CatalogEdit edit) async {
+    final edits = {..._catalog.overlay.edits};
+    edit.isEmpty ? edits.remove(id) : edits[id] = edit;
+    await _applyOverlay(_catalog.overlay.copyWith(edits: edits));
+  }
+
+  /// The correction currently applied to [id], for pre-filling the editor.
+  CatalogEdit editFor(String id) =>
+      _catalog.overlay.edits[id] ?? CatalogEdit.empty;
+
+  /// Marks a shipped record as one that should not exist.
+  ///
+  /// The collector's own flags for it go too. Leaving an ownership tick behind
+  /// would keep the record in the counts with no card to reach it from -- the
+  /// same reason [deleteCustom] clears them.
+  Future<void> deleteRelease(String id) async {
+    final deleted = {..._catalog.overlay.deleted, id};
+    await _photos.delete(await _store.forget(id));
+    await _applyOverlay(_catalog.overlay.copyWith(deleted: deleted));
+  }
+
+  /// Puts a deleted or merged-away record back in the catalog.
+  Future<void> restoreRelease(String id) async {
+    final deleted = {..._catalog.overlay.deleted}..remove(id);
+    final merged = {..._catalog.overlay.mergedInto}..remove(id);
+    await _applyOverlay(_catalog.overlay
+        .copyWith(deleted: deleted, mergedInto: merged));
+  }
+
+  /// Folds [losers] into [keeper].
+  ///
+  /// Ownership transfers rather than disappearing: the collector ticked a box
+  /// because the toy is on their shelf, and deciding two rows were one product
+  /// does not take it off. Notes and purchase details move too, but only into
+  /// an empty slot -- the keeper's own record wins where both have one, since
+  /// overwriting a price somebody typed is not a merge, it is a loss.
+  Future<void> mergeReleases({
+    required String keeper,
+    required List<String> losers,
+  }) async {
+    final merged = {..._catalog.overlay.mergedInto};
+    for (final id in losers) {
+      if (id == keeper) continue;
+      if (_store.isOwned(id)) await _store.setOwned(keeper, true);
+      if (_store.isWishlisted(id) && !_store.isOwned(keeper)) {
+        await _store.setWishlisted(keeper, true);
+      }
+      final from = _store.itemFor(id);
+      if (!from.isEmpty && _store.itemFor(keeper).isEmpty) {
+        await _store.setItem(keeper, from);
+      }
+      final photo = _store.photoOverrideFor(id);
+      if (photo != null && _store.photoOverrideFor(keeper) == null) {
+        await _store.setPhotoOverride(keeper, photo);
+        await _store.clearPhotoOverride(id);
+      }
+      // Whatever is left after the transfer above is a file nothing points at.
+      await _photos.delete(await _store.forget(id));
+      // A record already merged into this one follows it, so a chain never
+      // forms: every loser points at a keeper that is still in the catalog.
+      merged.updateAll((k, v) => v == id ? keeper : v);
+      merged[id] = keeper;
+    }
+    await _applyOverlay(_catalog.overlay.copyWith(mergedInto: merged));
+  }
+
+  /// Drops every correction, restoring the catalog exactly as it shipped.
+  Future<void> clearOverlay() async {
+    await _overlayStore.clear();
+    _catalog.setOverlay(CatalogOverlay.empty);
+    _regroup();
+    notifyListeners();
+  }
+
+  Future<void> _applyOverlay(CatalogOverlay overlay) async {
+    await _overlayStore.save(overlay);
+    _catalog.setOverlay(overlay);
+    _regroup();
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
+    _dev.removeListener(notifyListeners);
     super.dispose();
   }
 }

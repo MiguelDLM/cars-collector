@@ -24,6 +24,8 @@ dependencies:
   # Reads name, version and package id back out of the built artifact, so the
   # footer and the export manifests cannot drift from what actually shipped.
   package_info_plus: ^8.0.2
+  image: ^4.3.0
+  flutter_secure_storage: ^10.3.1
 
 dev_dependencies:
   flutter_test:

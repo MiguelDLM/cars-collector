@@ -1,3 +1,21 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+// Release signing, when a key is available.
+//
+// CI writes `android/key.properties` from repository secrets before building.
+// Without it the release build falls back to the debug key, which keeps
+// `flutter run --release` working on a machine that has no keystore -- but an
+// APK signed that way cannot upgrade one signed with the real key, so a
+// release worth installing needs the secrets set.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        load(FileInputStream(keystorePropertiesFile))
+    }
+}
+val hasReleaseKey = keystorePropertiesFile.exists()
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -30,11 +48,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                // No keystore on this machine: debug keys, so the build still
+                // completes. Fine for `flutter run --release`, not for a
+                // release anybody installs as an upgrade.
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

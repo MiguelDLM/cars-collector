@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import '../models/catalog_edit.dart';
 import '../models/release.dart';
 
 /// Loads and queries the bundled catalog.
@@ -9,30 +10,49 @@ import '../models/release.dart';
 /// holds the long descriptions and packaging codes that only the detail sheet
 /// reads and is parsed the first time a detail sheet opens.
 class CatalogRepository {
+  /// Exactly what `catalog.json` holds, untouched. Kept so an overlay can be
+  /// edited, undone and re-applied without reloading the asset -- and so the
+  /// contribution push can diff a correction against the shipped original.
+  List<Release> _shipped = const [];
+
   List<Release> _bundled = const [];
   List<Release> _custom = const [];
   List<Release> _releases = const [];
+  CatalogOverlay _overlay = CatalogOverlay.empty;
   Map<String, ReleaseDetail>? _details;
 
   /// Everything browsable: the shipped catalog plus the collector's own cars.
   List<Release> get releases => _releases;
 
-  /// Only what shipped in the app. The progress bars measure against this --
-  /// adding a custom car should not make the catalog look less complete.
+  /// The shipped catalog with the maintainer's corrections applied. The
+  /// progress bars measure against this -- adding a custom car should not make
+  /// the catalog look less complete, and deleting a record that never existed
+  /// should make the total fall.
   List<Release> get bundled => _bundled;
+
+  /// The asset as it shipped, before any correction.
+  List<Release> get shipped => _shipped;
 
   List<Release> get custom => _custom;
 
+  CatalogOverlay get overlay => _overlay;
+
   Future<void> load() async {
-    if (_bundled.isNotEmpty) return;
+    if (_shipped.isNotEmpty) return;
     final raw = await rootBundle.loadString('assets/data/catalog.json');
     final json = jsonDecode(raw) as Map<String, dynamic>;
     final lookups =
         CatalogLookups.fromJson(json['lookups'] as Map<String, dynamic>);
-    _bundled = (json['releases'] as List)
+    _shipped = (json['releases'] as List)
         .cast<Map<String, dynamic>>()
         .map((row) => Release.fromRow(row, lookups))
         .toList(growable: false);
+    _rebuild();
+  }
+
+  /// Installs the maintainer's corrections and recomputes the browse list.
+  void setOverlay(CatalogOverlay overlay) {
+    _overlay = overlay;
     _rebuild();
   }
 
@@ -45,8 +65,28 @@ class CatalogRepository {
     _rebuild();
   }
 
-  void _rebuild() =>
-      _releases = [..._custom, ..._bundled].toList(growable: false);
+  void _rebuild() {
+    if (_overlay.isEmpty) {
+      _bundled = _shipped;
+    } else {
+      _bundled = [
+        for (final r in _shipped)
+          if (!_overlay.hides(r.id)) r.withEdit(_overlay.edits[r.id])
+      ];
+    }
+    _releases = [..._custom, ..._bundled].toList(growable: false);
+  }
+
+  /// The record as it shipped, before any correction. The editor needs it to
+  /// work out which fields a maintainer actually changed, so an edit that
+  /// restores the original value removes the overlay row instead of storing a
+  /// correction that corrects nothing.
+  Release? shippedById(String id) {
+    for (final r in _shipped) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
 
   Release? byId(String id) {
     for (final r in _releases) {

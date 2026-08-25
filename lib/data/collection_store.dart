@@ -111,6 +111,33 @@ class CollectionStore {
     await _flush();
   }
 
+  /// Sets ownership outright rather than flipping it, for a merge -- which
+  /// has to make the keeper owned whether or not it already was, and must not
+  /// un-own it by toggling something that was already true.
+  Future<void> setOwned(String id, bool value) async {
+    if (_owned.contains(id) == value) return;
+    await toggleOwned(id);
+  }
+
+  Future<void> setWishlisted(String id, bool value) async {
+    if (_wishlist.contains(id) == value) return;
+    await toggleWishlisted(id);
+  }
+
+  /// Drops every trace of a release the catalog no longer carries.
+  ///
+  /// Used when a maintainer deletes a record or merges it away. Returns the
+  /// photo filename left with nothing pointing at it, if any, so the caller can
+  /// delete it off disk -- the same contract as [deleteCustom].
+  Future<String?> forget(String id) async {
+    _owned.remove(id);
+    _wishlist.remove(id);
+    _items.remove(id);
+    final orphanedPhoto = _photos.remove(id);
+    await _flush();
+    return orphanedPhoto;
+  }
+
   Future<void> setLevel(String level) async {
     _level = level;
     await (_prefs)?.setString(_kLevel, level);

@@ -1,6 +1,16 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+/// The search could not be run at all -- as distinct from running and
+/// matching nothing, which is an empty list.
+class ImageSearchException implements Exception {
+  final String reason;
+  const ImageSearchException(this.reason);
+
+  @override
+  String toString() => 'ImageSearchException: $reason';
+}
+
 /// One candidate picture from a web image search.
 class ImageResult {
   final String url;
@@ -47,6 +57,18 @@ class ImageSearch {
       RegExp(r'fandom|wikia|pinterest|disney\.com|pixar|imdb|youtube',
           caseSensitive: false);
 
+  /// The search page answers 200 for one request and 202 for the next, for
+  /// the same query -- its edge layer decides per request. Treating anything
+  /// outside 2xx as failure is what matters; pinning it to 200 turns a normal
+  /// answer into "no results".
+  static bool _ok(int status) => status >= 200 && status < 300;
+
+  /// How many times to ask for a token before giving up.
+  ///
+  /// One retry is not paranoia: the failure this covers is per request, not
+  /// per query, so a second ask usually succeeds where the first did not.
+  static const _tokenAttempts = 3;
+
   final http.Client _client;
   ImageSearch({http.Client? client}) : _client = client ?? http.Client();
 
@@ -67,9 +89,17 @@ class ImageSearch {
     ].where((s) => s.isNotEmpty).join(' ');
   }
 
+  /// Runs a search, or throws [ImageSearchException] if it could not be run.
+  ///
+  /// An empty list means the search ran and matched nothing. A failure to
+  /// reach the service throws instead, because the two need different words
+  /// on screen: "try the English name" is useless advice when the query never
+  /// left the phone.
   Future<List<ImageResult>> search(String query) async {
     final vqd = await _vqd(query);
-    if (vqd == null) return const [];
+    if (vqd == null) {
+      throw const ImageSearchException('no search token');
+    }
 
     final uri = Uri.https('duckduckgo.com', '/i.js', {
       'l': 'us-en',
@@ -83,7 +113,9 @@ class ImageSearch {
       'User-Agent': _ua,
       'Referer': 'https://duckduckgo.com/',
     });
-    if (res.statusCode != 200) return const [];
+    if (!_ok(res.statusCode)) {
+      throw ImageSearchException('search refused (${res.statusCode})');
+    }
 
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     final results = ((body['results'] as List?) ?? const [])
@@ -118,17 +150,45 @@ class ImageSearch {
 
   /// The search page mints a per-query token that `/i.js` will not answer
   /// without.
+  ///
+  /// Retried, because the answer varies between identical requests: the same
+  /// query returns a page with a token one moment and a 202 with no token the
+  /// next. That is the whole reason the first search on opening the screen
+  /// used to come up empty while pressing the arrow a second later worked.
   Future<String?> _vqd(String query) async {
     final uri = Uri.https('duckduckgo.com', '/', {
       'q': query,
       'iax': 'images',
       'ia': 'images',
     });
-    final res = await _client.get(uri, headers: {'User-Agent': _ua});
-    if (res.statusCode != 200) return null;
-    final m = RegExp(r'''vqd=['"]?([\d-]+)''').firstMatch(res.body);
-    return m?.group(1);
+    for (var attempt = 0; attempt < _tokenAttempts; attempt++) {
+      final res = await _client.get(uri, headers: {'User-Agent': _ua});
+      // Both have to hold: a 2xx status, and a token actually in the body.
+      // A 202 is a perfectly good answer and usually carries one; what is not
+      // usable is a page with no token in it, whatever the status line says.
+      final token = _tokenIn(res.body);
+      if (token != null && _ok(res.statusCode)) return token;
+      if (attempt < _tokenAttempts - 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    }
+    return null;
   }
+
+  /// Pulls the token out of the page, in either shape it is served in.
+  static String? _tokenIn(String body) {
+    for (final pattern in _vqdPatterns) {
+      final m = pattern.firstMatch(body);
+      final token = m?.group(1);
+      if (token != null && token.isNotEmpty) return token;
+    }
+    return null;
+  }
+
+  static final _vqdPatterns = [
+    RegExp(r'''vqd=['"]?([\d-]+)'''),
+    RegExp(r'"vqd"\s*:\s*"([^"]+)"'),
+  ];
 
   static int _score(ImageResult r) {
     var s = 0;

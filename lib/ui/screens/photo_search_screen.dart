@@ -4,6 +4,7 @@ import '../../data/app_state.dart';
 import '../../data/image_search.dart';
 import '../../models/release.dart';
 import '../theme/app_theme.dart';
+import 'photo_crop_screen.dart';
 
 /// Pick a replacement photo off the open web.
 ///
@@ -13,18 +14,27 @@ import '../theme/app_theme.dart';
 /// retail listing photographs the toy while a fan wiki photographs the film.
 class PhotoSearchScreen extends StatefulWidget {
   final Release release;
-  const PhotoSearchScreen({super.key, required this.release});
+
+  /// Injectable so a test can stand in for the search service. Null in the
+  /// app, which builds its own.
+  final ImageSearch? search;
+
+  const PhotoSearchScreen({super.key, required this.release, this.search});
 
   @override
   State<PhotoSearchScreen> createState() => _PhotoSearchScreenState();
 }
 
 class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
-  final _search = ImageSearch();
+  late final ImageSearch _search = widget.search ?? ImageSearch();
   late final TextEditingController _controller;
 
   List<ImageResult> _results = const [];
-  bool _loading = false;
+
+  /// True from the first frame, not from inside [initState]'s call to [_run].
+  /// The screen opens straight into a search, so the spinner is the honest
+  /// initial state -- an empty grid for one frame reads as "nothing found".
+  bool _loading = true;
   bool _searched = false;
   String? _error;
 
@@ -53,7 +63,17 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
 
   Future<void> _run() async {
     final query = _controller.text.trim();
-    if (query.isEmpty) return;
+    if (query.isEmpty) {
+      // Clears the spinner rather than leaving it turning over a search that
+      // was never started -- _loading starts true, so returning early here
+      // used to mean spinning forever.
+      setState(() {
+        _loading = false;
+        _searched = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -65,6 +85,16 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
         _results = results;
         _loading = false;
         _searched = true;
+      });
+    } on ImageSearchException catch (_) {
+      // The search never ran. Saying "no results" here would be a lie, and the
+      // advice that goes with it -- try the English name -- would send the
+      // collector rewriting a query that was never the problem.
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _searched = true;
+        _error = 'service';
       });
     } catch (_) {
       if (!mounted) return;
@@ -95,8 +125,29 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
       return;
     }
 
-    await state.setPhotoBytes(widget.release.id, bytes,
-        extension: _extensionOf(result.url));
+    // Cropping before storing, not after: a web result is usually a retail
+    // listing, where the car shares the frame with a carded blister, a price
+    // flash and a watermark. Trimming it here means the stored file, the
+    // export and the pushed photo are all the same cropped picture.
+    var stored = bytes;
+    var extension = _extensionOf(result.url);
+    if (state.dev.cropOnImport) {
+      setState(() => _saving = null);
+      stored = await PhotoCropScreen.run(
+        context,
+        bytes: bytes,
+        title: widget.release.name(state.lang),
+        es: es,
+      );
+      if (!mounted) return;
+      // The cropper always hands back JPEG; keeping the url's extension would
+      // name a JPEG ".webp".
+      if (!identical(stored, bytes)) extension = 'jpg';
+      setState(() => _saving = result.url);
+    }
+
+    await state.setPhotoBytes(widget.release.id, stored,
+        extension: extension);
     if (!mounted) return;
     Navigator.pop(context);
     messenger.showSnackBar(SnackBar(
@@ -169,12 +220,19 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
           child: CircularProgressIndicator(color: AppTheme.racingRed));
     }
     if (_error != null) {
+      final refused = _error == 'service';
       return _Message(
-        icon: Icons.wifi_off,
-        title: es ? 'Sin conexión' : 'No connection',
-        body: es
-            ? 'No se pudo alcanzar el buscador. Revisa tu conexión e inténtalo otra vez.'
-            : 'Could not reach the search service. Check your connection and retry.',
+        icon: refused ? Icons.cloud_off : Icons.wifi_off,
+        title: refused
+            ? (es ? 'El buscador no respondió' : 'The search service balked')
+            : (es ? 'Sin conexión' : 'No connection'),
+        body: refused
+            ? (es
+                ? 'No es que no haya fotos: la búsqueda no llegó a ejecutarse. Vuelve a intentarlo.'
+                : 'This is not "no photos": the search never ran. Try again.')
+            : (es
+                ? 'No se pudo alcanzar el buscador. Revisa tu conexión e inténtalo otra vez.'
+                : 'Could not reach the search service. Check your connection and retry.'),
         action: TextButton(
           onPressed: _run,
           child: Text(es ? 'Reintentar' : 'Retry'),

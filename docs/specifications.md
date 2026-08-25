@@ -227,7 +227,150 @@ deletrea quién es el auto. Donde existe el hermano con SKU real, el inventado s
 borra; donde no, el registro se conserva y solo se limpia el código — mostrar un
 SKU falso es peor que no mostrar ninguno.
 
-## 6. Mantenimiento
+## 6. Herramientas de desarrollo
+
+La app tiene dos públicos en una sola instalación: el coleccionista, que marca
+lo que tiene, y quien mantiene el catálogo, que decide **qué existe**. El
+segundo necesita botones que el primero no debería encontrarse nunca — «eliminar
+este registro» entre otros.
+
+Por eso están escondidas: **siete toques sobre el icono al pie de Perfil**. Siete
+es la cuenta que usa el propio Android para lo mismo, así que es un gesto que ya
+se conoce en lugar de uno que haya que explicar. Los toques caducan a los dos
+segundos, de modo que picotear el logo a lo largo de una semana no acaba
+abriendo nada.
+
+### Las correcciones son una capa, no una reescritura
+
+`catalog.json` es un asset de solo lectura que produce la tubería. Nada de lo
+que se hace aquí lo toca. Las correcciones se guardan aparte, en el dispositivo,
+y se aplican encima cada vez que se carga:
+
+| Corrección | Qué significa |
+|---|---|
+| **Editar** | Un campo está mal. Se guarda solo lo que cambia respecto al asset. |
+| **Eliminar** | El producto no existe: una invención del scraper, algo que no aparece en ninguna parte. |
+| **Fusionar** | Existe, pero es el mismo objeto que otra fila. Se nombra cuál sobrevive. |
+
+Esa indirección es lo que hace que la función sea segura. Una edición
+equivocada cuesta un «deshacer» en vez de un asset corrupto; el archivo
+instalado sigue byte a byte como lo dejó la tubería; y el diff que se revisa en
+GitHub es la lista de correcciones, no 2,672 registros sin cambios.
+
+Eliminar y fusionar se guardan por separado aunque las dos hagan desaparecer una
+tarjeta, porque **no dicen lo mismo** y la tubería no las trata igual.
+
+Al fusionar, lo que el coleccionista tenía marcado pasa al registro que
+sobrevive: decidir que dos filas eran un producto no le quita el juguete de la
+estantería. Las notas y los datos de compra también viajan, pero **solo a un
+hueco vacío** — donde ambos tienen dato gana el que sobrevive, porque
+sobrescribir un precio que alguien tecleó no es una fusión, es una pérdida.
+
+### Fusionar es una selección, no una propuesta
+
+Se fusiona seleccionando: mantén pulsada una tarjeta en la rejilla del editor,
+toca las demás, y el botón inferior las funde en una. Esa es la única ruta.
+
+La razón es que la decisión se toma **mirando**. Dos filas con el mismo nombre y
+el mismo año se distinguen por la foto, y elegir cuál sobrevive es elegir qué
+imagen conserva el catálogo — por eso el selector de superviviente muestra las
+fotografías y no una lista de nombres. Una propuesta cerrada, con sus tres o
+cuatro miembros fijados de antemano, no deja añadir la quinta fila que estaba a
+un scroll de distancia y que el detector no supo ver.
+
+Por defecto se propone conservar el registro con foto, luego el que tiene código
+Mattel real, luego el mainline, luego el más antiguo — el más antiguo porque una
+reedición es la copia y la primera tirada es el original. Esa regla vive en un
+solo sitio y sirve tanto a la selección manual como a lo que sugiere el detector.
+
+### El detector propone, nunca decide
+
+La tubería ya colapsó todo lo que podía **demostrar** que era duplicado. Lo que
+queda es, por definición, lo ambiguo, y una pasada automática sobre eso
+destruiría variantes reales: los datos tienen a Becky y Jesse Wheelin, a Petey y
+Tubbs Pacer, a Tolga y Vladimir Trunkov. Una regla basada en el nombre se los
+comería.
+
+El detector **no fusiona**: «Revisar» abre el editor con esos registros ya
+seleccionados, y a partir de ahí es una selección como cualquier otra. Se agrupa
+por tres motivos, del más fuerte al más débil:
+
+1. **Mismo código Mattel y mismo personaje.** Mattel no emite un SKU para dos
+   productos; es lo más parecido a una prueba que hay en los datos.
+2. **Mismo nombre y mismo año**, una vez quitados los sufijos entre paréntesis.
+   El clásico par «(Mainline 1:55)».
+3. **Misma variante, año y línea.** La tubería ya dijo que son un producto en
+   una línea; solo los separa ruido de empaque.
+
+Cada registro cae en **un solo grupo**. Sin esa regla un par que dispara las tres
+condiciones se propondría tres veces, y fusionarlo una dejaría dos filas
+muertas en la lista. Lo que se descarta como «son distintos» se recuerda, porque
+el detector se ejecuta de cero en cada arranque y una lista que vuelve a
+proponer los mismos veinte falsos positivos es una lista que nadie termina.
+
+### El editor se parece al catálogo
+
+Es una rejilla con fotos, no un listado. Decidir que un registro está mal, que
+dos filas son un producto, o que una imagen es de otro coche son juicios
+visuales, y una lista de nombres no sostiene ninguno.
+
+La diferencia con el catálogo del coleccionista es la **unidad**: aquel agrupa
+por personaje o por variante según el nivel, mientras que éste muestra cada
+lanzamiento por separado, porque una corrección se aplica a una fila y no a un
+grupo. Tampoco hay tope de resultados — la rejilla está virtualizada, así que
+2,672 celdas cuestan lo que hay en pantalla.
+
+Cada registro abre con su fotografía arriba y un botón para cambiarla, porque
+actualizar una imagen es una corrección de catálogo como cualquier otra: viaja
+en la misma subida y entra en la misma reconstrucción.
+
+### Recortar antes de guardar
+
+La mayoría de resultados de búsqueda web son listados de tienda, y un listado de
+tienda fotografía **la caja**: el coche ocupa un quinto del encuadre, junto a un
+precio y una marca de agua. El recortador es lo que convierte eso en una foto
+utilizable, y tiene que estar en el dispositivo porque quien sabe qué quinto es
+el coche es quien lo tiene en la mano.
+
+Se recorta **antes** de guardar, no después, para que el archivo almacenado, la
+exportación y la foto subida sean la misma imagen. Salir del recortador sin
+tocar nada devuelve los bytes originales en vez de un reencodeo que solo pierde
+calidad.
+
+### Publicar
+
+Las correcciones se suben a GitHub como **un solo commit**, vía la Git Data API
+(blobs → árbol → commit → ref). La API de Contents habría sido más simple pero
+escribe un archivo por petición: cincuenta commits para una aportación es
+ilegible, y un fallo a mitad dejaría la rama en un estado que nunca existió en
+ningún dispositivo.
+
+- El destino por defecto es este repositorio, pero **es editable**: quien no
+  tenga permiso de escritura apunta a su propio fork y abre un PR. Fijar el
+  dueño en el código haría la función de una sola persona.
+- La rama se mueve **sin `force`**. Si alguien empujó mientras se preparaba el
+  envío, se rechaza y se avisa, en vez de descartar su commit en silencio.
+- El token vive en el almacén seguro del sistema, nunca en `SharedPreferences`
+  —que es justamente el archivo que recorre la copia de seguridad— y viaja solo
+  en la cabecera `Authorization`. Salir del modo desarrollador lo borra.
+- Antes de subir se puede **comprobar el acceso**: saber que el token no puede
+  escribir una hora antes de necesitarlo es mejor que descubrirlo con tres
+  peticiones ya hechas.
+
+Las fotos salen como JPEG hacia `tools/source/app_photos/`, no directamente a
+`assets/photos/`: la app no sabe codificar WebP, y el nombre que el catálogo
+referencia lo decide la tubería. `apply_app_edits.py` las convierte a WebP y las
+deja donde la build las encuentra. Como `assets/photos/` está versionado desde
+que el repositorio es privado, **la siguiente build las lleva a todos los
+usuarios** — que es el objetivo entero del ciclo: catálogo depurado e imágenes
+corregidas llegando juntos.
+
+De vuelta en la tubería, `apply_app_edits.py` (etapa 1b) las aplica. Cada
+edición viaja con el valor que reemplazó (`was`) además del nuevo: si ya no
+coincide, el registro se arregló aguas arriba y la corrección se **salta con un
+aviso** en vez de pisar un valor más nuevo con uno más viejo.
+
+## 7. Mantenimiento
 
 El catálogo se reconstruye con una tubería de etapas en `tools/`, no con
 scripts sueltos. Ver `tools/README.md`.

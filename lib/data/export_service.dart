@@ -313,6 +313,117 @@ class ExportService {
     return out;
   }
 
+  // --- 4. The maintainer's corrections ------------------------------------
+
+  /// The catalog overlay, written so a human can review it as a diff.
+  ///
+  /// Each edit carries both the shipped value and the corrected one. The
+  /// pipeline only needs the new value, but the file's real audience is a
+  /// maintainer reading a pull request, and "nameEn: Rayo McQueen" says
+  /// nothing without the string it replaced. `was` is what makes a stale
+  /// correction visible: if it no longer matches the catalog, the record was
+  /// already fixed upstream and the overlay row can be dropped.
+  Map<String, dynamic> editsPayload() {
+    final overlay = catalog.overlay;
+    final shipped = {for (final r in catalog.shipped) r.id: r};
+
+    Map<String, dynamic> describe(String id) {
+      final r = shipped[id];
+      return {
+        'id': id,
+        if (r != null) ...{
+          'name': r.nameEn,
+          'year': r.year,
+          if (r.code.isNotEmpty) 'code': r.code,
+          if (r.collectionType.isNotEmpty) 'line': r.collectionType,
+        },
+      };
+    }
+
+    final edits = <Map<String, dynamic>>[];
+    overlay.edits.forEach((id, edit) {
+      final r = shipped[id];
+      final now = edit.toJson();
+      edits.add({
+        'id': id,
+        if (r != null) 'name': r.nameEn,
+        'was': r == null
+            ? const <String, dynamic>{}
+            : {
+                for (final key in now.keys)
+                  key: switch (key) {
+                    'nameEn' => r.nameEn,
+                    'nameEs' => r.nameEs,
+                    'year' => r.year,
+                    'code' => r.code,
+                    'collectionType' => r.collectionType,
+                    'movie' => r.movie,
+                    'rarity' => r.rarity,
+                    'castingName' => r.castingName,
+                    'blindBagCode' => r.blindBagCode,
+                    _ => null,
+                  }
+              },
+        'now': now,
+      });
+    });
+
+    // Grouped by survivor, because that is the shape of the decision: "these
+    // three rows are one product, and this is the one to keep".
+    final merges = <Map<String, dynamic>>[];
+    final byKeeper = <String, List<String>>{};
+    overlay.mergedInto.forEach(
+        (loser, keeper) => byKeeper.putIfAbsent(keeper, () => []).add(loser));
+    byKeeper.forEach((keeper, losers) {
+      losers.sort();
+      merges.add({
+        'keep': describe(keeper),
+        'drop': losers.map(describe).toList(),
+      });
+    });
+
+    return {
+      'format': 'cars-collector-edits',
+      'formatVersion': formatVersion,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'appVersion': appVersion,
+      'counts': {
+        'edited': overlay.edits.length,
+        'deleted': overlay.deleted.length,
+        'merged': overlay.mergedInto.length,
+        'added': store.customs.length,
+        'photos': store.photoOverrides.length,
+      },
+      'edits': edits..sort((a, b) => (a['id'] as String).compareTo(b['id'] as String)),
+      'deleted': (overlay.deleted.toList()..sort()).map(describe).toList(),
+      'merges': merges,
+      'added': store.customs.map((c) => c.toJson()).toList(),
+      'photos': photoManifest(),
+    };
+  }
+
+  /// True when there is a correction worth pushing. Distinct from
+  /// [hasAnythingToExport]: owning a car is not a catalog correction, and a
+  /// push carrying only "I own 40 cars" would be noise in the repository.
+  bool get hasContribution =>
+      !catalog.overlay.isEmpty ||
+      store.customs.isNotEmpty ||
+      store.photoOverrides.isNotEmpty;
+
+  /// One-line summary for the commit message.
+  String contributionSummary() {
+    final o = catalog.overlay;
+    final parts = <String>[
+      if (o.edits.isNotEmpty) '${o.edits.length} edited',
+      if (o.deleted.isNotEmpty) '${o.deleted.length} deleted',
+      if (o.mergedInto.isNotEmpty) '${o.mergedInto.length} merged',
+      if (store.customs.isNotEmpty) '${store.customs.length} added',
+      if (store.photoOverrides.isNotEmpty)
+        '${store.photoOverrides.length} photos',
+    ];
+    return parts.isEmpty ? 'no changes' : parts.join(', ');
+  }
+
   /// The maintainer bundle: full catalog, the cars added in-app, and the
   /// replaced photos with their bytes.
   Future<ExportResult> writeContributionZip() async {

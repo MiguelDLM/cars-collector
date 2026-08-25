@@ -10,6 +10,7 @@ Las etapas corren en orden y cada una escribe un archivo intermedio auditable.
 ```bash
 python3 tools/fetch_wiki_index.py   # 0  índice de la wiki     -> wiki_image_index.json
 python3 tools/clean_catalog.py      # 1  dedup + limpieza      -> stage1_clean.json
+python3 tools/apply_app_edits.py    # 1b correcciones de la app -> stage1b_clean.json
 python3 tools/match_photos.py       # 2  emparejar con la wiki -> stage2_photos.json
 python3 tools/fetch_photos.py       # 3  descargar y a WebP    -> assets/photos/
 python3 tools/fetch_web_photos.py   # 3b lo que la wiki no tiene
@@ -31,8 +32,18 @@ Fuera de la secuencia, cuando llega una aportación desde la app:
 python3 tools/import_contribution.py <aportacion.zip>   # -> source/contributed.json
 ```
 
-La etapa 0 sólo hace falta después de clonar el repo, o cuando quieras recoger
-fotos nuevas subidas a la wiki: su salida son 14 MB y no está versionada.
+La etapa 1b es opcional: si no hay `source/app_edits.json` no hace nada, y
+`build_catalog.py` vuelve a leer `stage1_clean.json`.
+
+La etapa 0 sólo hace falta cuando quieras recoger fotos nuevas subidas a la
+wiki: su salida son 14 MB y no está versionada.
+
+**En CI** (`.github/workflows/release.yml`) sólo corren las etapas 1, 1b, 4 y 5.
+Las 0, 2 y 3 no: sus salidas útiles —`stage2_photos.json` y
+`stage3_photo_files.json`, 535 KB entre las dos— **sí** están versionadas, junto
+con `assets/photos/`, así que un clon reconstruye el catálogo sin bajar el índice
+de la wiki ni recrawlear 982 fotos. Si cambias el scrape original o las reglas de
+emparejamiento, regenéralas a mano: CI no lo hace.
 
 ## Qué hace cada etapa
 
@@ -48,6 +59,23 @@ Luego hace dos pasadas más que la comparación por nombre no puede ver: fusiona
 registros que comparten personaje, año, línea y **código de Mattel** (739), y
 descarta los de código inventado que ensombrecen a uno real (10). Deja rastro de
 todo lo descartado en `stage1_dropped.json`, separado por motivo.
+
+**1b · `apply_app_edits.py`** — Aplica las correcciones que llegaron desde las
+herramientas de desarrollo de la app (`source/app_edits.json`, subido por la
+propia app a este repositorio): campos corregidos, registros eliminados y
+fusiones. Escribe **un archivo nuevo**, `stage1b_clean.json`, en vez de editar
+el de la etapa 1 — así una segunda ejecución no aplica dos veces la misma
+fusión, porque siempre parte de la etapa 1 y nunca de su propia salida.
+
+Cada edición trae el valor que reemplazó (`was`) además del nuevo. Si ya no
+coincide con lo que hay en el catálogo, el registro se arregló aguas arriba: la
+corrección se **salta con un aviso** en lugar de pisar un valor más nuevo con
+uno más viejo. Todo lo aplicado, saltado y no encontrado queda en
+`stage1b_app_edits.json`.
+
+Los coches añadidos a mano y sus fotos van a `source/contributed.json`, el mismo
+archivo que escribe `import_contribution.py`, para que las dos rutas de entrada
+al catálogo terminen en un solo sitio.
 
 **2 · `match_photos.py`** — Empareja cada lanzamiento con una fotografía del
 juguete en `dpcarswiki.com`. **Estricto a propósito**: solo asigna cuando los

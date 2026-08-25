@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/app_state.dart';
 import '../../models/release.dart';
 import '../theme/app_theme.dart';
+import 'photo_crop_screen.dart';
 import 'photo_search_screen.dart';
 
 /// Where a replacement photo can come from.
@@ -115,6 +116,9 @@ class _PhotoSourceSheet extends StatelessWidget {
   Future<void> _pick(BuildContext context, ImageSource source) async {
     final state = context.read<AppState>();
     final messenger = ScaffoldMessenger.of(context);
+    // Captured before the sheet closes. Popping deactivates this context, and
+    // the cropper needs a navigator to push onto afterwards.
+    final navigator = Navigator.of(context);
     final es = state.isEs;
     Navigator.pop(context);
     try {
@@ -127,7 +131,26 @@ class _PhotoSourceSheet extends StatelessWidget {
         imageQuality: 85,
       );
       if (picked == null) return;
-      await state.setPhotoFromFile(release.id, picked.path);
+      if (!state.dev.cropOnImport) {
+        await state.setPhotoFromFile(release.id, picked.path);
+        return;
+      }
+      // Read into memory only on the cropping path: the plain path hands the
+      // picker's file straight to the photo store, which copies it without
+      // ever holding the whole image at once.
+      final bytes = await picked.readAsBytes();
+      final cropped = await navigator.push<List<int>>(MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PhotoCropScreen(
+          bytes: bytes,
+          title: release.name(state.lang),
+          es: es,
+        ),
+      ));
+      // The picker re-encodes to JPEG at imageQuality 85 and so does the
+      // cropper, so the stored file is a JPEG either way.
+      await state.setPhotoBytes(release.id, cropped ?? bytes,
+          extension: 'jpg');
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         content: Text(es ? 'No se pudo abrir la imagen' : 'Could not open image'),

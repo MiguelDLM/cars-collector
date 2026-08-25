@@ -44,7 +44,14 @@ class Pool:
 
 
 def main():
-    releases = json.loads((ROOT / 'tools' / 'stage1_clean.json').read_text())
+    # Stage 1b applies the corrections pushed from the app's developer tools
+    # and writes its own file rather than editing stage 1's, so a second run
+    # cannot apply the same merge twice. Prefer it when it exists.
+    stage1 = ROOT / 'tools' / 'stage1b_clean.json'
+    if not stage1.exists():
+        stage1 = ROOT / 'tools' / 'stage1_clean.json'
+    print(f'reading {stage1.name}')
+    releases = json.loads(stage1.read_text())
 
     # Corrections made in the app and brought back by import_contribution.py:
     # cars the scrape never had, and photographs somebody verified against the
