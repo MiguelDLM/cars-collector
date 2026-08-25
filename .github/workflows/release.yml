@@ -1,21 +1,10 @@
-# The whole cycle, from a correction made on a phone to an installable APK.
-#
-# The app pushes its catalog corrections straight to this repository. That push
-# is what starts this: the pipeline folds the corrections into the catalog, the
-# version advances, an APK is built and tagged, and the release carries the
-# rebuilt database and the corrected photographs to everyone on the next
-# install.
-#
-# The version rule is the point of the whole file. A push that only carries a
-# rebuilt catalog ships the same program with better data, so only the build
-# number moves. A push that changes the app ships a different program, so the
-# version name moves too. `tools/release_version.py` decides which, and
-# `tools/test_release_version.py` pins the decision.
 name: Release
 
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       level:
@@ -28,9 +17,6 @@ on:
         type: boolean
         default: false
 
-# One release at a time. Two overlapping runs would each tag a version the
-# other never saw, and the second push would be rejected against a branch that
-# had already moved.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -47,6 +33,9 @@ jobs:
       kind: ${{ steps.decide.outputs.kind }}
       level: ${{ steps.decide.outputs.level }}
       base: ${{ steps.decide.outputs.base }}
+      tag: ${{ steps.decide.outputs.tag }}
+      version: ${{ steps.decide.outputs.version }}
+      is_tag_push: ${{ steps.decide.outputs.is_tag_push }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,44 +45,56 @@ jobs:
         run: |
           set -euo pipefail
 
-          base="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-          if [ -z "$base" ]; then
-            # No release has ever been cut. Take the version already declared
-            # in pubspec.yaml as-is and only move the build number, so the
-            # first tag is the version the project already calls itself.
-            echo "no previous tag; first release"
-            base="$(git rev-list --max-parents=0 HEAD | tail -1)"
-            kind=app
-            level=build
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            # Direct tag push (e.g. git push origin v1.0.0)
+            tag="${{ github.ref_name }}"
+            version="${tag#v}"
+            base="$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)"
+            kind="app"
+            level="none"
+            release=true
+            is_tag_push=true
+            echo "Direct tag push for $tag (version $version)"
           else
-            echo "comparing against $base"
-            git diff --name-only "$base"..HEAD > /tmp/changes.txt
-            # pubspec.yaml needs its diff, not just its name: this workflow
-            # rewrites the version line in it every release, so without this
-            # every release would make the next one look like an app release.
-            git diff -U0 "$base"..HEAD -- pubspec.yaml > /tmp/pubspec.diff || true
-            kind="$(python3 tools/release_version.py classify \
-                      --changes /tmp/changes.txt \
-                      --pubspec-diff /tmp/pubspec.diff)"
-            level=auto
-            echo "--- changed ---"
-            cat /tmp/changes.txt
+            is_tag_push=false
+            base="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git describe --tags --abbrev=0 2>/dev/null || true)"
+            if [ -z "$base" ]; then
+              echo "no previous tag; first release"
+              base="$(git rev-list --max-parents=0 HEAD | tail -1)"
+              kind=app
+              level=build
+            else
+              echo "comparing against $base"
+              git diff --name-only "$base"..HEAD > /tmp/changes.txt
+              git diff -U0 "$base"..HEAD -- pubspec.yaml > /tmp/pubspec.diff || true
+              kind="$(python3 tools/release_version.py classify \
+                        --changes /tmp/changes.txt \
+                        --pubspec-diff /tmp/pubspec.diff)"
+              level=auto
+              echo "--- changed ---"
+              cat /tmp/changes.txt
+            fi
+
+            input_level='${{ inputs.level }}'
+            if [ -n "$input_level" ] && [ "$input_level" != 'auto' ]; then
+              level="$input_level"
+            fi
+
+            release=true
+            if [ "$kind" = 'none' ] && [ '${{ inputs.force }}' != 'true' ]; then
+              release=false
+            fi
+            tag=""
+            version=""
           fi
 
-          input_level='${{ inputs.level }}'
-          if [ -n "$input_level" ] && [ "$input_level" != 'auto' ]; then
-            level="$input_level"
-          fi
-
-          release=true
-          if [ "$kind" = 'none' ] && [ '${{ inputs.force }}' != 'true' ]; then
-            release=false
-          fi
-
-          echo "kind=$kind"     >> "$GITHUB_OUTPUT"
-          echo "level=$level"   >> "$GITHUB_OUTPUT"
-          echo "base=$base"     >> "$GITHUB_OUTPUT"
-          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "kind=$kind"           >> "$GITHUB_OUTPUT"
+          echo "level=$level"         >> "$GITHUB_OUTPUT"
+          echo "base=$base"           >> "$GITHUB_OUTPUT"
+          echo "release=$release"     >> "$GITHUB_OUTPUT"
+          echo "tag=$tag"             >> "$GITHUB_OUTPUT"
+          echo "version=$version"     >> "$GITHUB_OUTPUT"
+          echo "is_tag_push=$is_tag_push" >> "$GITHUB_OUTPUT"
 
           {
             echo "### Release plan"
@@ -104,10 +105,7 @@ jobs:
             echo "| Bump | \`$level\` |"
             echo "| Since | \`$base\` |"
             echo "| Will release | \`$release\` |"
-            if [ "$kind" = 'data' ]; then
-              echo ""
-              echo "Data only — the app is unchanged, so only the build number moves."
-            fi
+            echo "| Is Tag Push | \`$is_tag_push\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
@@ -115,8 +113,6 @@ jobs:
     needs: plan
     if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
-    # Lifted to the job so the signing step's `if` can read them. A step's own
-    # `env:` block is not visible to that step's own condition.
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -152,32 +148,35 @@ jobs:
           python3 tools/build_catalog.py
           python3 tools/build_web.py
 
-      # --- 2. Decide the version -------------------------------------------
+      # --- 2. Determine the release tag and version --------------------------
       - id: version
         name: Work out the version
         run: |
           set -euo pipefail
-          git log --format=%B '${{ needs.plan.outputs.base }}'..HEAD > /tmp/messages.txt || true
-          version="$(python3 tools/release_version.py bump \
-                       --kind '${{ needs.plan.outputs.kind }}' \
-                       --level '${{ needs.plan.outputs.level }}' \
-                       --messages /tmp/messages.txt \
-                       --write)"
+          if [ "${{ needs.plan.outputs.is_tag_push }}" = "true" ]; then
+            tag='${{ needs.plan.outputs.tag }}'
+            version='${{ needs.plan.outputs.version }}'
+          else
+            git log --format=%B '${{ needs.plan.outputs.base }}'..HEAD > /tmp/messages.txt || true
+            version="$(python3 tools/release_version.py bump \
+                         --kind '${{ needs.plan.outputs.kind }}' \
+                         --level '${{ needs.plan.outputs.level }}' \
+                         --messages /tmp/messages.txt \
+                         --write)"
+            tag="v$version"
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version"    >> "$GITHUB_OUTPUT"
-          echo "Releasing $version"
+          echo "tag=$tag"         >> "$GITHUB_OUTPUT"
+          echo "Releasing $version ($tag)"
 
       - name: Collect the commits this release carries
-        # Before anything is committed: once the release commit lands, HEAD is
-        # no longer the tip this release was planned from, and "HEAD^" would be
-        # a guess about whether a commit happened.
         run: |
           set -euo pipefail
           git log --no-merges --format='- %s' \
               '${{ needs.plan.outputs.base }}'..HEAD \
             | grep -v '\[skip ci\]' > /tmp/log.md || true
           if [ ! -s /tmp/log.md ]; then
-            echo '- Primera publicación' > /tmp/log.md
+            echo '- Release ${{ steps.version.outputs.version }}' > /tmp/log.md
           fi
           cat /tmp/log.md
 
@@ -185,7 +184,6 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          # Matches sourceCompatibility in android/app/build.gradle.kts.
           java-version: '17'
 
       - uses: subosito/flutter-action@v2
@@ -195,17 +193,11 @@ jobs:
           cache: true
 
       - name: Restore the signing key
-        # Without these secrets the build falls back to debug signing, which
-        # still produces an installable APK -- but one that cannot upgrade a
-        # previous release, because Android refuses an APK signed by a
-        # different key. Set them once and every release after is an upgrade.
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         run: |
           set -euo pipefail
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d \
             > android/app/release.keystore
-          # Written with a quoted heredoc and shell variables, so no secret is
-          # ever interpolated into the script text a failure might echo.
           cat > android/key.properties <<'EOF'
           storeFile=release.keystore
           EOF
@@ -226,10 +218,6 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      # Universal first, then per-ABI. The universal one installs anywhere and
-      # is what to reach for when unsure; the arm64 one is roughly half the
-      # size and covers every phone made in the last several years, which
-      # matters when the download carries 25 MB of photographs.
       - run: flutter build apk --release
       - run: flutter build apk --release --split-per-abi
 
@@ -249,25 +237,23 @@ jobs:
           echo "size=$(du -h "dist/cars-collector-$v.apk" | cut -f1)" \
             >> "$GITHUB_OUTPUT"
 
-      # --- 4. Commit what the pipeline produced, tag it, publish ------------
-      - name: Commit the rebuilt catalog and the new version
-        id: commit
+      # --- 4. Tag / commit if needed, and publish ----------------------------
+      - name: Commit and push tag if not tag push
+        if: needs.plan.outputs.is_tag_push != 'true'
         run: |
           set -euo pipefail
           git config user.name  'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          # dist/ and the keystore are build outputs, never commits.
           git add -A assets/data assets/photos tools/source pubspec.yaml index.html
           if git diff --cached --quiet; then
             echo "nothing to commit; tagging the tree as it stands"
           else
-            # [skip ci] so publishing a release does not start another one.
             git commit -m "release: ${{ steps.version.outputs.version }} (${{ needs.plan.outputs.kind }}) [skip ci]"
           fi
-          git tag -a '${{ steps.version.outputs.tag }}' \
+          git tag -f -a '${{ steps.version.outputs.tag }}' \
                   -m 'Release ${{ steps.version.outputs.version }}'
           git push origin HEAD:main
-          git push origin '${{ steps.version.outputs.tag }}'
+          git push origin '${{ steps.version.outputs.tag }}' --force
 
       - name: Write the release notes
         run: |
@@ -298,10 +284,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create '${{ steps.version.outputs.tag }}' \
-            dist/*.apk \
-            --title 'Cars collector ${{ steps.version.outputs.version }}' \
-            --notes-file /tmp/notes.md
+          tag='${{ steps.version.outputs.tag }}'
+          # If the release already exists, upload files; otherwise create it.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag exists, uploading binaries..."
+            gh release upload "$tag" dist/*.apk --clobber
+          else
+            echo "Creating release $tag..."
+            gh release create "$tag" \
+              dist/*.apk \
+              --title "Cars collector ${{ steps.version.outputs.version }}" \
+              --notes-file /tmp/notes.md
+          fi
 
       - name: Summarise
         run: |
