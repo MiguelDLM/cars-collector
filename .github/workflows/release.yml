@@ -220,6 +220,7 @@ jobs:
       - run: flutter test
       - run: flutter build apk --release
       - run: flutter build apk --release --split-per-abi
+      - run: flutter build web --release --base-href "/cars-collector/"
 
       - name: Name the artefacts after the release
         id: apk
@@ -233,6 +234,12 @@ jobs:
             cp "$out/app-arm64-v8a-release.apk" \
                "dist/cars-collector-$v-arm64.apk"
           fi
+          # Include static catalog and package web distribution
+          cp index.html build/web/catalog.html
+          mkdir -p build/web/assets/data build/web/assets/photos
+          cp -r assets/data/* build/web/assets/data/ || true
+          cp -r assets/photos/* build/web/assets/photos/ || true
+          (cd build/web && zip -r "../../dist/cars-collector-$v-web.zip" .)
           ls -la dist/
           echo "size=$(du -h "dist/cars-collector-$v.apk" | cut -f1)" \
             >> "$GITHUB_OUTPUT"
@@ -288,11 +295,11 @@ jobs:
           # If the release already exists, upload files; otherwise create it.
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag exists, uploading binaries..."
-            gh release upload "$tag" dist/*.apk --clobber
+            gh release upload "$tag" dist/*.apk dist/*.zip --clobber
           else
             echo "Creating release $tag..."
             gh release create "$tag" \
-              dist/*.apk \
+              dist/*.apk dist/*.zip \
               --title "Cars collector ${{ steps.version.outputs.version }}" \
               --notes-file /tmp/notes.md
           fi

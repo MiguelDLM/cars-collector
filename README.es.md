@@ -56,6 +56,14 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 ### Versión Web
 
+- 🌐 **Catálogo y App Web Online**: [https://migueldlm.github.io/cars-collector/](https://migueldlm.github.io/cars-collector/)
+
+#### Compilar la App Web
+```bash
+flutter build web --release --base-href "/cars-collector/"
+```
+
+#### Servidor local para catálogo estático
 ```bash
 python3 tools/serve.py     # http://localhost:8080/index.html
 ```

@@ -1,0 +1,79 @@
+name: Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Build Web and Deploy to Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # --- 1. Rebuild catalog dataset ---
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: pip install --quiet pillow
+
+      - name: Rebuild catalog
+        run: |
+          set -euo pipefail
+          python3 tools/clean_catalog.py
+          if [ -f tools/source/app_edits.json ]; then
+            python3 tools/apply_app_edits.py
+          fi
+          python3 tools/build_catalog.py
+          python3 tools/build_web.py
+
+      # --- 2. Build Flutter Web ---
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Flutter Web
+        run: flutter build web --release --base-href "/cars-collector/"
+
+      - name: Include lightweight static catalog
+        run: |
+          # Copy standalone HTML catalog as catalog.html in web build
+          cp index.html build/web/catalog.html
+          # Copy photos and data assets so both the Flutter app and static page work
+          mkdir -p build/web/assets/data build/web/assets/photos
+          cp -r assets/data/* build/web/assets/data/ || true
+          cp -r assets/photos/* build/web/assets/photos/ || true
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

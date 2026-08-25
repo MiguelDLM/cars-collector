@@ -47,3 +47,6 @@ jobs:
 
       - name: Build test APK (Release mode check)
         run: flutter build apk --release
+
+      - name: Build test Web (Release mode check)
+        run: flutter build web --release --base-href "/cars-collector/"
