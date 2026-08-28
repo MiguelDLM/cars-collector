@@ -77,3 +77,7 @@ Thumbs.db
 
 # Kotlin incremental-build cache, recreated by every Gradle run.
 android/.kotlin/
+
+# Personal data
+
+/backup/*

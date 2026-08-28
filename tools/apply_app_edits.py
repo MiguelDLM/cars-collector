@@ -88,7 +88,7 @@ def apply_fields(record, edit, report):
         # An absent `was` means the app could not name the shipped value, which
         # only happens for a record it did not have. Nothing to compare, so the
         # correction is trusted.
-        if app_key in was and record.get(key, '') != was[app_key]:
+        if app_key in was and was[app_key] != value and record.get(key, '') != was[app_key]:
             report['stale'].append({
                 'id': edit['id'],
                 'field': app_key,
