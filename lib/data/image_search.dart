@@ -74,9 +74,17 @@ class ImageSearch {
 
   /// Builds the query a collector would type, mirroring the pipeline's.
   static String queryFor(String name, String collectionType) {
-    // Parenthesised batch/variant suffixes hurt more than they help: they are
-    // catalog bookkeeping, not words that appear on a listing.
-    final base = name.replaceAll(RegExp(r'\(.*?\)'), '').trim();
+    // Remove technical catalog metadata like (Batch ...), (Lote ...), (series), (V-Batch)
+    var base = name.replaceAll(
+        RegExp(r'\([^)]*?\b[a-z0-9_-]*?(?:batch|series|lote)\b[^)]*?\)',
+            caseSensitive: false),
+        '');
+    base = base.replaceAll(RegExp(r'\(series\)', caseSensitive: false), '');
+    // Preserve variant words inside parentheses while removing brackets
+    base = base
+        .replaceAll(RegExp(r'[()]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     const lineHint = {
       'Mini Racers': 'Mini Racers',
       'Glow Racers': 'Glow Racers glow in the dark',
@@ -137,15 +145,35 @@ class ImageSearch {
   }
 
   /// Downloads the full-size image so it can be written to the photo store.
-  Future<List<int>?> download(String url) async {
-    try {
-      final res = await _client
-          .get(Uri.parse(url), headers: {'User-Agent': _ua});
-      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
-      return res.bodyBytes;
-    } catch (_) {
-      return null;
+  ///
+  /// Falls back to [fallbackUrl] (typically the DuckDuckGo proxy thumbnail)
+  /// if the origin host refuses the request (e.g. Cloudflare / anti-hotlinking 403).
+  Future<List<int>?> download(String url, {String? fallbackUrl}) async {
+    final candidates = [
+      url,
+      if (fallbackUrl != null &&
+          fallbackUrl.isNotEmpty &&
+          fallbackUrl != url)
+        fallbackUrl,
+    ];
+    for (final candidate in candidates) {
+      try {
+        final res = await _client.get(
+          Uri.parse(candidate),
+          headers: {
+            'User-Agent': _ua,
+            'Accept':
+                'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+          },
+        );
+        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+          return res.bodyBytes;
+        }
+      } catch (_) {
+        // try next candidate
+      }
     }
+    return null;
   }
 
   /// The search page mints a per-query token that `/i.js` will not answer

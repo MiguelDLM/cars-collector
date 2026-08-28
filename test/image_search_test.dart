@@ -114,6 +114,26 @@ void main() {
       ImageSearch.queryFor('Sheriff (Batch 3)', 'Glow Racers'),
       'Sheriff Glow Racers glow in the dark Mattel Disney Pixar Cars die-cast',
     );
+    expect(
+      ImageSearch.queryFor(
+          'Lightning McQueen (Race & Rescue) (2025 (series))', 'Mainline 1:55'),
+      'Lightning McQueen Race & Rescue Mattel Disney Pixar Cars die-cast',
+    );
+  });
+
+  test('download falls back to thumbnail when origin request is refused',
+      () async {
+    final client = MockClient((req) async {
+      if (req.url.host == 'origin.com') return http.Response('Forbidden', 403);
+      if (req.url.host == 'proxy.com') {
+        return http.Response.bytes([1, 2, 3], 200);
+      }
+      return http.Response('Not found', 404);
+    });
+    final search = ImageSearch(client: client);
+    final bytes = await search.download('https://origin.com/pic.jpg',
+        fallbackUrl: 'https://proxy.com/thumb.jpg');
+    expect(bytes, [1, 2, 3]);
   });
 
   group('the screen searches on open', () {

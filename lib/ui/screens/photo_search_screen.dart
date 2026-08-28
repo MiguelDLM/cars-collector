@@ -112,7 +112,8 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
     final es = state.isEs;
     setState(() => _saving = result.url);
 
-    final bytes = await _search.download(result.url);
+    final bytes = await _search.download(result.url,
+        fallbackUrl: result.thumbnailUrl);
     if (!mounted) return;
 
     if (bytes == null) {
@@ -177,6 +178,9 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
             child: TextField(
               controller: _controller,
               textInputAction: TextInputAction.search,
+              minLines: 1,
+              maxLines: 3,
+              keyboardType: TextInputType.text,
               onSubmitted: (_) => _run(),
               decoration: InputDecoration(
                 hintText: es ? 'Qué buscar' : 'What to search',
