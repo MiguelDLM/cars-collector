@@ -1,7 +1,7 @@
 name: disney_cars_diecast_collector
 description: "Catálogo y rastreador de colección para vehículos Disney Pixar Cars die-cast de Mattel."
 publish_to: 'none'
-version: 1.0.1+4
+version: 1.0.1+5
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
