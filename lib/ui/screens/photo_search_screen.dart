@@ -134,13 +134,15 @@ class _PhotoSearchScreenState extends State<PhotoSearchScreen> {
     var extension = _extensionOf(result.url);
     if (state.dev.cropOnImport) {
       setState(() => _saving = null);
-      stored = await PhotoCropScreen.run(
+      final cropped = await PhotoCropScreen.run(
         context,
         bytes: bytes,
         title: widget.release.name(state.lang),
         es: es,
       );
       if (!mounted) return;
+      if (cropped == null) return;
+      stored = cropped;
       // The cropper always hands back JPEG; keeping the url's extension would
       // name a JPEG ".webp".
       if (!identical(stored, bytes)) extension = 'jpg';

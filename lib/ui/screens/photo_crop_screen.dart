@@ -9,9 +9,8 @@ enum _Grip { move, topLeft, topRight, bottomLeft, bottomRight }
 /// Trims a photograph down to the toy before it is stored.
 ///
 /// Opened after a picture is picked or downloaded, when the developer tools
-/// have cropping switched on. Returning null means "keep the original" -- both
-/// the back button and a selection that was never narrowed take that path, so
-/// backing out of the cropper can never lose the photo the user just chose.
+/// have cropping switched on. Returning null means the user cancelled or backed
+/// out without applying, so no photo should be attached.
 class PhotoCropScreen extends StatefulWidget {
   final List<int> bytes;
   final String title;
@@ -24,21 +23,20 @@ class PhotoCropScreen extends StatefulWidget {
     required this.es,
   });
 
-  /// Pushes the cropper and resolves to the cropped bytes, or to [bytes]
-  /// unchanged if the user backed out or kept the whole frame.
-  static Future<List<int>> run(
+  /// Pushes the cropper and resolves to the cropped bytes, or to `null`
+  /// if the user backed out without tapping "Use".
+  static Future<List<int>?> run(
     BuildContext context, {
     required List<int> bytes,
     required String title,
     required bool es,
   }) async {
-    final result = await Navigator.of(context).push<List<int>>(
+    return Navigator.of(context).push<List<int>>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => PhotoCropScreen(bytes: bytes, title: title, es: es),
       ),
     );
-    return result ?? bytes;
   }
 
   @override

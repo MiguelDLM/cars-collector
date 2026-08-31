@@ -147,10 +147,10 @@ class _PhotoSourceSheet extends StatelessWidget {
           es: es,
         ),
       ));
+      if (cropped == null) return;
       // The picker re-encodes to JPEG at imageQuality 85 and so does the
       // cropper, so the stored file is a JPEG either way.
-      await state.setPhotoBytes(release.id, cropped ?? bytes,
-          extension: 'jpg');
+      await state.setPhotoBytes(release.id, cropped, extension: 'jpg');
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         content: Text(es ? 'No se pudo abrir la imagen' : 'Could not open image'),
