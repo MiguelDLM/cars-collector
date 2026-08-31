@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:disney_cars_diecast_collector/data/app_state.dart';
-import 'package:disney_cars_diecast_collector/models/custom_release.dart';
 import 'package:disney_cars_diecast_collector/ui/screens/custom_release_form.dart';
 import 'package:disney_cars_diecast_collector/ui/theme/app_theme.dart';
 

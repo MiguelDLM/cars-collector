@@ -555,7 +555,6 @@ class _Field extends StatelessWidget {
   final Widget? suffixIcon;
   final String? Function(String?)? validator;
   final void Function(String)? onChanged;
-  final VoidCallback? onFieldSubmitted;
 
   const _Field({
     required this.controller,
@@ -569,7 +568,6 @@ class _Field extends StatelessWidget {
     this.suffixIcon,
     this.validator,
     this.onChanged,
-    this.onFieldSubmitted,
   });
 
   @override
@@ -584,9 +582,6 @@ class _Field extends StatelessWidget {
           textCapitalization: textCapitalization,
           validator: validator,
           onChanged: onChanged,
-          onFieldSubmitted: onFieldSubmitted != null
-              ? (_) => onFieldSubmitted!()
-              : null,
           decoration: InputDecoration(
             labelText: label,
             hintText: hint,
