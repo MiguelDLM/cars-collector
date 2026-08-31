@@ -126,6 +126,14 @@ class AppTheme {
         return const Color(0xFF26A69A);
       case 'Glow Racers':
         return const Color(0xFF9CCC65);
+      case 'Light Up':
+        return const Color(0xFFFFD54F);
+      case 'Neon Racers':
+        return const Color(0xFFE040FB);
+      case 'Ice Racers':
+        return const Color(0xFF80DEEA);
+      case 'Holiday':
+        return const Color(0xFF66BB6A);
       case 'Personalizados':
         return customAccent;
       default:

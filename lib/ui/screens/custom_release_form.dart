@@ -44,6 +44,7 @@ class _CustomReleaseFormState extends State<CustomReleaseForm> {
   late final TextEditingController _year;
   late final TextEditingController _code;
   late final TextEditingController _line;
+  late final FocusNode _lineFocusNode;
   late final TextEditingController _movie;
   late final TextEditingController _casting;
   late String _rarity;
@@ -64,6 +65,7 @@ class _CustomReleaseFormState extends State<CustomReleaseForm> {
         text: '${e?.year ?? DateTime.now().year}');
     _code = TextEditingController(text: e?.code ?? '');
     _line = TextEditingController(text: e?.collectionType ?? '');
+    _lineFocusNode = FocusNode();
     _movie = TextEditingController(text: e?.movie ?? '');
     _casting = TextEditingController(text: e?.castingName ?? '');
     _rarity = e?.rarity ?? 'Standard';
@@ -71,10 +73,63 @@ class _CustomReleaseFormState extends State<CustomReleaseForm> {
 
   @override
   void dispose() {
+    _lineFocusNode.dispose();
     for (final c in [_name, _year, _code, _line, _movie, _casting]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  List<String> _getExistingLines(AppState state) {
+    final s = <String>{};
+    for (final r in state.catalog.releases) {
+      final t = r.collectionType.trim();
+      if (t.isNotEmpty) s.add(t);
+    }
+    s.add(CustomRelease.defaultCollectionType);
+    final list = s.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return list;
+  }
+
+  Map<String, int> _getLineCounts(AppState state) {
+    final counts = <String, int>{};
+    for (final r in state.catalog.releases) {
+      final t = r.collectionType.trim();
+      if (t.isNotEmpty) {
+        counts[t] = (counts[t] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  void _showLinePickerSheet(
+    BuildContext context,
+    List<String> lines,
+    Map<String, int> counts,
+  ) {
+    final state = context.read<AppState>();
+    final es = state.isEs;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceRaised,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => _LinePickerSheet(
+        lines: lines,
+        counts: counts,
+        selectedLine: _line.text.trim(),
+        es: es,
+        onSelected: (line) {
+          setState(() {
+            _line.text = line;
+          });
+        },
+      ),
+    );
   }
 
   Future<void> _save() async {
@@ -139,6 +194,9 @@ class _CustomReleaseFormState extends State<CustomReleaseForm> {
       name: _name.text.trim(),
       year: int.tryParse(_year.text.trim()) ?? DateTime.now().year,
     ).toRelease();
+
+    final existingLines = _getExistingLines(state);
+    final lineCounts = _getLineCounts(state);
 
     return Scaffold(
       appBar: AppBar(
@@ -205,13 +263,133 @@ class _CustomReleaseFormState extends State<CustomReleaseForm> {
                 ),
               ],
             ),
-            _Field(
-              controller: _line,
-              label: es ? 'Colección o línea' : 'Collection or line',
-              hint: es
-                  ? 'Vacío = Personalizados'
-                  : 'Blank = Personalizados',
-              textCapitalization: TextCapitalization.words,
+            RawAutocomplete<String>(
+              textEditingController: _line,
+              focusNode: _lineFocusNode,
+              optionsBuilder: (TextEditingValue textEditingValue) {
+                final query = textEditingValue.text.trim().toLowerCase();
+                if (query.isEmpty) {
+                  return const Iterable<String>.empty();
+                }
+                return existingLines
+                    .where((l) => l.toLowerCase().contains(query));
+              },
+              onSelected: (String selection) {
+                setState(() {
+                  _line.text = selection;
+                });
+              },
+              optionsViewBuilder: (context, onSelected, options) {
+                return Align(
+                  alignment: Alignment.topLeft,
+                  child: Material(
+                    color: AppTheme.surfaceCard,
+                    elevation: 8,
+                    shadowColor: Colors.black.withValues(alpha: 0.6),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.12)),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: 200,
+                        maxWidth: MediaQuery.of(context).size.width - 40,
+                      ),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        shrinkWrap: true,
+                        itemCount: options.length,
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: Colors.white.withValues(alpha: 0.06),
+                        ),
+                        itemBuilder: (context, index) {
+                          final option = options.elementAt(index);
+                          final count = lineCounts[option] ?? 0;
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => onSelected(option),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.forCollection(option),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      option,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                  if (count > 0)
+                                    Text(
+                                      '$count',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                );
+              },
+              fieldViewBuilder:
+                  (context, controller, focusNode, onFieldSubmitted) {
+                return _Field(
+                  controller: controller,
+                  focusNode: focusNode,
+                  label: es ? 'Colección o línea' : 'Collection or line',
+                  hint: es
+                      ? 'Vacío = Personalizados'
+                      : 'Blank = Personalizados',
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: (_) => setState(() {}),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_line.text.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          tooltip: es ? 'Borrar' : 'Clear',
+                          onPressed: () {
+                            setState(() {
+                              _line.clear();
+                            });
+                          },
+                        ),
+                      IconButton(
+                        icon: const Icon(Icons.list_rounded, size: 22),
+                        tooltip: es
+                            ? 'Ver colecciones existentes'
+                            : 'View existing collections',
+                        color: Colors.white.withValues(alpha: 0.7),
+                        onPressed: () => _showLinePickerSheet(
+                            context, existingLines, lineCounts),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             _Field(
               controller: _movie,
@@ -367,23 +545,31 @@ class _PhotoBox extends StatelessWidget {
 
 class _Field extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String label;
   final String? hint;
   final bool autofocus;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final TextCapitalization textCapitalization;
+  final Widget? suffixIcon;
   final String? Function(String?)? validator;
+  final void Function(String)? onChanged;
+  final VoidCallback? onFieldSubmitted;
 
   const _Field({
     required this.controller,
+    this.focusNode,
     required this.label,
     this.hint,
     this.autofocus = false,
     this.keyboardType,
     this.inputFormatters,
     this.textCapitalization = TextCapitalization.none,
+    this.suffixIcon,
     this.validator,
+    this.onChanged,
+    this.onFieldSubmitted,
   });
 
   @override
@@ -391,12 +577,219 @@ class _Field extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 14),
         child: TextFormField(
           controller: controller,
+          focusNode: focusNode,
           autofocus: autofocus,
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           textCapitalization: textCapitalization,
           validator: validator,
-          decoration: InputDecoration(labelText: label, hintText: hint),
+          onChanged: onChanged,
+          onFieldSubmitted: onFieldSubmitted != null
+              ? (_) => onFieldSubmitted!()
+              : null,
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            suffixIcon: suffixIcon,
+          ),
         ),
       );
 }
+
+class _LinePickerSheet extends StatefulWidget {
+  final List<String> lines;
+  final Map<String, int> counts;
+  final String selectedLine;
+  final bool es;
+  final ValueChanged<String> onSelected;
+
+  const _LinePickerSheet({
+    required this.lines,
+    required this.counts,
+    required this.selectedLine,
+    required this.es,
+    required this.onSelected,
+  });
+
+  @override
+  State<_LinePickerSheet> createState() => _LinePickerSheetState();
+}
+
+class _LinePickerSheetState extends State<_LinePickerSheet> {
+  late final TextEditingController _filterController;
+  String _filter = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _filterController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _filterController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.lines.where((l) {
+      if (_filter.isEmpty) return true;
+      return l.toLowerCase().contains(_filter.toLowerCase());
+    }).toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.65,
+      minChildSize: 0.4,
+      maxChildSize: 0.9,
+      builder: (_, scrollController) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.es ? 'Colecciones y líneas' : 'Collections and lines',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.es
+                      ? 'Elige una existente para evitar errores al escribir.'
+                      : 'Pick an existing one to avoid spelling mistakes.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Colors.white.withValues(alpha: 0.5),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _filterController,
+                  onChanged: (v) => setState(() => _filter = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: widget.es ? 'Buscar línea…' : 'Search line…',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: _filter.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _filterController.clear();
+                              setState(() => _filter = '');
+                            },
+                          )
+                        : null,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        widget.es
+                            ? 'No se encontraron coincidencias.\nPuedes escribirla directamente en el formulario.'
+                            : 'No matches found.\nYou can type it directly in the form.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    itemCount: filtered.length,
+                    itemBuilder: (ctx, index) {
+                      final line = filtered[index];
+                      final isSelected = widget.selectedLine == line ||
+                          (widget.selectedLine.isEmpty &&
+                              line == CustomRelease.defaultCollectionType);
+                      final count = widget.counts[line] ?? 0;
+                      final countLabel = widget.es
+                          ? '$count ${count == 1 ? 'coche' : 'coches'}'
+                          : '$count ${count == 1 ? 'car' : 'cars'}';
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Material(
+                          color: isSelected
+                              ? AppTheme.racingRed.withValues(alpha: 0.15)
+                              : AppTheme.surfaceCard,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              widget.onSelected(line);
+                              Navigator.pop(ctx);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 12,
+                                    height: 12,
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.forCollection(line),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      line,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : Colors.white
+                                                .withValues(alpha: 0.9),
+                                      ),
+                                    ),
+                                  ),
+                                  if (count > 0)
+                                    Text(
+                                      countLabel,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.white
+                                            .withValues(alpha: 0.4),
+                                      ),
+                                    ),
+                                  if (isSelected) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(Icons.check,
+                                        size: 18, color: AppTheme.pistonGold),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

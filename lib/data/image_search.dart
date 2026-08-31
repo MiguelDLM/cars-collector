@@ -89,6 +89,10 @@ class ImageSearch {
       'Mini Racers': 'Mini Racers',
       'Glow Racers': 'Glow Racers glow in the dark',
       'Color Changers': 'Color Changers',
+      'Light Up': 'Light Up Racers Race to Celebrate',
+      'Holiday': 'Holiday Christmas',
+      'Neon Racers': 'Neon Racers',
+      'Ice Racers': 'Ice Racers',
     };
     return [
       base,

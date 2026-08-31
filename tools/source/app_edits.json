@@ -5,7 +5,7 @@
   "appVersion": "1.0.0 (3)",
   "counts": {
     "edited": 4,
-    "deleted": 17,
+    "deleted": 23,
     "merged": 0,
     "added": 5,
     "photos": 15
@@ -109,6 +109,24 @@
     },
     {
       "id": "glow_tim_treadless"
+    },
+    {
+      "id": "glow_mcqueen"
+    },
+    {
+      "id": "glow_jackson_storm"
+    },
+    {
+      "id": "glow_cruz_ramirez"
+    },
+    {
+      "id": "glow_ramone"
+    },
+    {
+      "id": "glow_mater"
+    },
+    {
+      "id": "dp_glow__mater_m"
     }
   ],
   "merges": [],
