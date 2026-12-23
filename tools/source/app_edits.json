@@ -1,116 +1,17 @@
 {
   "format": "cars-collector-edits",
   "formatVersion": 1,
-  "exportedAt": "2026-12-22T20:56:09.790903",
-  "appVersion": "1.0.2 (7)",
+  "exportedAt": "2026-12-23T17:55:01.542280",
+  "appVersion": "1.0.6 (11)",
   "counts": {
-    "edited": 4,
-    "deleted": 17,
+    "edited": 0,
+    "deleted": 0,
     "merged": 0,
-    "added": 18,
-    "photos": 37
+    "added": 21,
+    "photos": 40
   },
-  "edits": [
-    {
-      "id": "dp_2009_mini_p5711",
-      "name": "Minny",
-      "was": {
-        "nameEn": "Minny",
-        "nameEs": "Minny"
-      },
-      "now": {
-        "nameEn": "Minny",
-        "nameEs": "Minny"
-      }
-    },
-    {
-      "id": "dp_2017_mini_dxw06",
-      "name": "Minny",
-      "was": {
-        "nameEn": "Minny",
-        "nameEs": "Minny"
-      },
-      "now": {
-        "nameEn": "Minny",
-        "nameEs": "Minny"
-      }
-    },
-    {
-      "id": "dp_2026_mater_(race_to_celebrate)_jjw66",
-      "name": "Mater (Race to Celebrate)",
-      "was": {
-        "collectionType": "Light Up"
-      },
-      "now": {
-        "collectionType": "Light Up"
-      }
-    },
-    {
-      "id": "mini_2022_20",
-      "name": "Noriyuki",
-      "was": {
-        "nameEn": "Noriyuki",
-        "nameEs": "Noriyuki"
-      },
-      "now": {
-        "nameEn": "Noriyuki",
-        "nameEs": "Noriyuki"
-      }
-    }
-  ],
-  "deleted": [
-    {
-      "id": "cc_guido_hjb89"
-    },
-    {
-      "id": "cc_pitty_hjb90"
-    },
-    {
-      "id": "dp_glow__flip_dover_(glow_racers)_hvf06"
-    },
-    {
-      "id": "dp_glow__ray_reverham_(glow_racers)_hvf09"
-    },
-    {
-      "id": "dp_glow__sally_(glow_racers)_hvf10"
-    },
-    {
-      "id": "dp_glow__sheldon_shifter_(glow_racers)_hvf07"
-    },
-    {
-      "id": "glow_brick_yardley"
-    },
-    {
-      "id": "glow_cal_weathers"
-    },
-    {
-      "id": "glow_chick_hicks"
-    },
-    {
-      "id": "glow_danny_swervez"
-    },
-    {
-      "id": "glow_doc_hudson"
-    },
-    {
-      "id": "glow_guido_luigi"
-    },
-    {
-      "id": "glow_miss_fritter"
-    },
-    {
-      "id": "glow_racers_flo"
-    },
-    {
-      "id": "glow_red"
-    },
-    {
-      "id": "glow_sheriff"
-    },
-    {
-      "id": "glow_tim_treadless"
-    }
-  ],
+  "edits": [],
+  "deleted": [],
   "merges": [],
   "added": [
     {
@@ -213,6 +114,21 @@
     {
       "i": "custom_hp7vp594e6",
       "n": "Mater Nuevo Sin Cofre",
+      "y": 2026
+    },
+    {
+      "i": "custom_hpcz83cpmx",
+      "n": "Big Fan (Mater The Greater Fan)",
+      "y": 2026
+    },
+    {
+      "i": "custom_hpcz9y8go3",
+      "n": "Matti",
+      "y": 2026
+    },
+    {
+      "i": "custom_hpczl38vu1",
+      "n": "Guido (Ojos Móviles)",
       "y": 2026
     }
   ],
@@ -327,8 +243,7 @@
       "name": "Francesco GRC",
       "year": 2026,
       "line": "Color Changers",
-      "replacesCatalogPhoto": true,
-      "catalogPhoto": "contrib_custom_hlty7ha8ve.webp"
+      "replacesCatalogPhoto": false
     },
     {
       "releaseId": "custom_hlty9ycix6",
@@ -337,8 +252,7 @@
       "name": "Snot Rod",
       "year": 2026,
       "line": "Color Changers",
-      "replacesCatalogPhoto": true,
-      "catalogPhoto": "contrib_custom_hlty9ycix6.webp"
+      "replacesCatalogPhoto": false
     },
     {
       "releaseId": "custom_hltybd1acp",
@@ -347,8 +261,7 @@
       "name": "Snot Rod",
       "year": 2026,
       "line": "Light Up",
-      "replacesCatalogPhoto": true,
-      "catalogPhoto": "contrib_custom_hltybd1acp.webp"
+      "replacesCatalogPhoto": false
     },
     {
       "releaseId": "custom_hltygemmfh",
@@ -357,8 +270,7 @@
       "name": "DJ",
       "year": 2026,
       "line": "Light Up",
-      "replacesCatalogPhoto": true,
-      "catalogPhoto": "contrib_custom_hltygemmfh.webp"
+      "replacesCatalogPhoto": false
     },
     {
       "releaseId": "custom_hltyn34y8p",
@@ -367,8 +279,7 @@
       "name": "Wingo",
       "year": 2026,
       "line": "Light Up",
-      "replacesCatalogPhoto": true,
-      "catalogPhoto": "contrib_custom_hltyn34y8p.webp"
+      "replacesCatalogPhoto": false
     },
     {
       "releaseId": "custom_hp7tyfi8lf",
@@ -406,7 +317,7 @@
       "code": "JDK49",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "ryan_inside_laney_thailand_diecast_v2.webp"
+      "catalogPhoto": "contrib_dp_nasca_ryan_inside_laney_nascar_metallic_jdk49.webp"
     },
     {
       "releaseId": "custom_hp7ursmo2o",
@@ -435,7 +346,7 @@
       "code": "JJW69",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "boost.webp"
+      "catalogPhoto": "contrib_dp_2026_boost_race_to_celebrate_jjw69.webp"
     },
     {
       "releaseId": "custom_hp7uuwv8c6",
@@ -464,7 +375,7 @@
       "code": "HTY12",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "raoul_aroule_china_diecast_v2.webp"
+      "catalogPhoto": "contrib_dp_2025_raoul_aroule_grc_hty12.webp"
     },
     {
       "releaseId": "mcqueen_mainline_radiator",
@@ -475,7 +386,7 @@
       "code": "FLM12-998C",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "lightning_mcqueen_china_diecast_v2.webp"
+      "catalogPhoto": "contrib_mcqueen_mainline_radiator.webp"
     },
     {
       "releaseId": "cc_lightning_mcqueen_(race_&_rescue)_jbm69",
@@ -486,7 +397,7 @@
       "code": "JBM69",
       "line": "Color Changers",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "color_changers_race_rescue_lightning_mcqueen.webp"
+      "catalogPhoto": "contrib_cc_lightning_mcqueen_race_rescue_jbm69.webp"
     },
     {
       "releaseId": "cc_lightning_mcqueen_(race_to_celebrate)_jhd88",
@@ -497,7 +408,7 @@
       "code": "JHD88",
       "line": "Color Changers",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "color_changers_lightning_mcqueen.webp"
+      "catalogPhoto": "contrib_cc_lightning_mcqueen_race_to_celebrate_jhd88.webp"
     },
     {
       "releaseId": "dp_2014_hudson_hornet_piston_cup_lightning_mcqueen_bhn57",
@@ -508,7 +419,7 @@
       "code": "BHN57",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "hudson_hornet_piston_cup_lightning_mcqueen.webp"
+      "catalogPhoto": "contrib_dp_2014_hudson_hornet_piston_cup_lightning_mcqueen_bhn57.webp"
     },
     {
       "releaseId": "dp_nasca_lightning_mcqueen_(nascar,_2024)_jdk48",
@@ -519,7 +430,7 @@
       "code": "JDK48",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "lightning_mcqueen_china_diecast_v2.webp"
+      "catalogPhoto": "contrib_dp_nasca_lightning_mcqueen_nascar_2024_jdk48.webp"
     },
     {
       "releaseId": "dp_2019_lightning_mcqueen_as_chester_whipplefilter_dxv51",
@@ -530,7 +441,7 @@
       "code": "DXV51",
       "line": "Mainline 1:55",
       "replacesCatalogPhoto": true,
-      "catalogPhoto": "lightning_mcqueen_as_chester_whipplefilter.webp"
+      "catalogPhoto": "contrib_dp_2019_lightning_mcqueen_as_chester_whipplefilter_dxv51.webp"
     },
     {
       "releaseId": "custom_hp7vizhd5m",
@@ -582,6 +493,33 @@
       "file": "tools/source/app_photos/custom_hp7vp594e6.jpg",
       "isCustom": true,
       "name": "Mater Nuevo Sin Cofre",
+      "year": 2026,
+      "line": "Personalizados",
+      "replacesCatalogPhoto": false
+    },
+    {
+      "releaseId": "custom_hpcz83cpmx",
+      "file": "tools/source/app_photos/custom_hpcz83cpmx.jpg",
+      "isCustom": true,
+      "name": "Big Fan (Mater The Greater Fan)",
+      "year": 2026,
+      "line": "Personalizados",
+      "replacesCatalogPhoto": false
+    },
+    {
+      "releaseId": "custom_hpcz9y8go3",
+      "file": "tools/source/app_photos/custom_hpcz9y8go3.jpg",
+      "isCustom": true,
+      "name": "Matti",
+      "year": 2026,
+      "line": "Personalizados",
+      "replacesCatalogPhoto": false
+    },
+    {
+      "releaseId": "custom_hpczl38vu1",
+      "file": "tools/source/app_photos/custom_hpczl38vu1.jpg",
+      "isCustom": true,
+      "name": "Guido (Ojos Móviles)",
       "year": 2026,
       "line": "Personalizados",
       "replacesCatalogPhoto": false
